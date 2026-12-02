@@ -1,0 +1,25 @@
+name: Feature Request
+description: Propose a new geotechnical engineering module, structural limit state, UX improvement, or export capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: Describe the capability you would like added.
+    validations:
+      required: true
+  - type: textarea
+    id: engineering-basis
+    attributes:
+      label: Engineering Standard / Reference (if applicable)
+      description: Cite the governing specification section, equation, or manual (e.g., AASHTO LRFD, FHWA-NHI-14-007, ACI 318, or Iranian Geotechnical Codes).
+      placeholder: "e.g., AASHTO LRFD §11.12.6.2.3 concrete breakout check..."
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Practical Use Case
+      description: Explain how geotechnical or structural engineers would use this feature in design workflows.
+    validations:
+      required: true

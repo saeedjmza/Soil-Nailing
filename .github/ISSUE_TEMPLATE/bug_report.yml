@@ -1,0 +1,51 @@
+name: Bug Report (Software / UI / Packaging)
+description: Report a UI defect, PDF/print issue, .snda save/load bug, or Windows/Android build failure (for formula/math discrepancies, use the Calculation Discrepancy template).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **AASHTO & FHWA Soil Nail Design Suite**.
+        If you are reporting an engineering formula, unit conversion, or standard compliance error, please use the **Engineering Calculation Discrepancy** template instead.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Environment
+      options:
+        - Web Browser (Dev / Vite / PWA)
+        - Windows Portable EXE (SoilNailDesignSuite1.0.exe)
+        - Android APK / Mobile PWA
+        - Build Script (build-portable-exe.bat / build-apk.bat)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Software Version
+      placeholder: "e.g., v1.0 or commit hash"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: Clearly describe what happened versus what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open tab '...'
+        2. Set parameter '...'
+        3. Click '...'
+        4. Observe error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Errors, Screenshots, or .snda Attachment Notes
+      description: Paste any browser console/build logs or mention an attached .snda file (optional).

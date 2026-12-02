@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Engineering Method & Known Limitations Documentation
+    url: https://github.com/saeedjmza/Soil-Nailing/blob/main/docs/en/limitations.md
+    about: Check documented engineering scope boundaries (no global slip stability, seismic, or groundwater in v1.0) before filing a discrepancy.
+  - name: Verification & Validation (V&V) Framework
+    url: https://github.com/saeedjmza/Soil-Nailing/tree/main/validation
+    about: Access the validation plan and benchmark templates.

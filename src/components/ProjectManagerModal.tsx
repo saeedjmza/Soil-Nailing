@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { DesignState, FullCalculationResults, Language } from '../types/nailing';
 import { DEFAULT_SYSTEM_SPECS, normalizeDesignState } from '../constants/standardsData';
 import { downloadSndaFile, parseSndaFile } from '../utils/sndaFile';
+import { readLocalJson, readPortableJson, writePortableJson } from '../utils/portableStorage';
 import { TRANSLATIONS } from '../utils/translations';
 import {
   FolderOpen,
@@ -64,17 +65,18 @@ export const ProjectManagerModal: React.FC<Props> = ({
   const isFa = lang === 'fa';
   const t = TRANSLATIONS[lang];
 
-  // Load projects from localStorage on open
+  // Load projects from localStorage and portable Windows EXE disk storage on open
   useEffect(() => {
     if (isOpen) {
-      try {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (stored) {
-          setProjects(JSON.parse(stored));
-        }
-      } catch (err) {
-        console.error('Failed to load projects from storage', err);
+      const cached = readLocalJson<SavedProjectRecord[]>(LOCAL_STORAGE_KEY);
+      if (Array.isArray(cached)) {
+        setProjects(cached);
       }
+      readPortableJson<SavedProjectRecord[]>(LOCAL_STORAGE_KEY).then((diskRecords) => {
+        if (Array.isArray(diskRecords)) {
+          setProjects(diskRecords);
+        }
+      });
       setProjectName(currentState.metadata.projectName || (isFa ? 'پروژه طراحی نیلینگ دیواره' : 'Soil Nail Wall Design'));
       setProjectNumber(currentState.metadata.projectNumber || 'CALC-SN-01');
       setClient(currentState.metadata.client || '');
@@ -90,11 +92,7 @@ export const ProjectManagerModal: React.FC<Props> = ({
 
   const saveProjectsToStorage = (updatedList: SavedProjectRecord[]) => {
     setProjects(updatedList);
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedList));
-    } catch (e) {
-      console.error('Failed to save to localStorage', e);
-    }
+    writePortableJson(LOCAL_STORAGE_KEY, updatedList);
   };
 
   const buildUpdatedState = (): DesignState =>

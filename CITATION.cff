@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+title: "AASHTO & FHWA Soil Nail Design Suite"
+message: "If you use this software in geotechnical engineering work, teaching, or academic publications, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Jamali Zavareh"
+    given-names: "Saeed"
+    email: "s.jamali@modares.ac.ir"
+    affiliation: "Tarbiat Modares University"
+version: "1.0"
+repository-code: "https://github.com/saeedjmza/Soil-Nailing"
+url: "https://github.com/saeedjmza/Soil-Nailing"
+abstract: >-
+  A bilingual (Persian/English) open-source engineering application for internal
+  LRFD strength-limit-state design checks, temporary and permanent shotcrete/concrete
+  facing design, nail-head bearing plate checks, soil corrosiveness and corrosion
+  protection evaluation, parametric SVG CAD cross-sections, and calculation booklet
+  generation for soil nail walls based on AASHTO LRFD (2020) and FHWA-NHI-14-007 (GEC 7).
+keywords:
+  - "soil nailing"
+  - "geotechnical engineering"
+  - "AASHTO LRFD"
+  - "FHWA-NHI-14-007"
+  - "retaining walls"
+  - "excavation support"
+  - "shotcrete facing"
+  - "corrosion protection"
+# --- Fields below require maintainer confirmation before formal release ---
+# date-released: "YYYY-MM-DD" # Requires confirmation
+# license: "MIT" # Requires confirmation (no LICENSE file selected yet)
+# identifiers:
+#   - type: doi
+#     value: "10.5281/zenodo.XXXXXXX" # Requires confirmation if archived on Zenodo

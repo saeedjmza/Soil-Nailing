@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import JSZip from 'jszip';
 import { AppLogo } from './common/AppLogo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
@@ -13,6 +14,8 @@ import {
   Check,
   QrCode,
   CheckCircle2,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { Language } from '../types/nailing';
 
@@ -34,18 +37,175 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
   const [activeTab, setActiveTab] = useState<'install' | 'apk' | 'features'>('install');
   const [copied, setCopied] = useState(false);
   const [qrFailed, setQrFailed] = useState(false);
+  const [apkBuilding, setApkBuilding] = useState(false);
+  const [apkStatus, setApkStatus] = useState<string>('');
+  const [apkError, setApkError] = useState<string>('');
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
   if (!isOpen) return null;
 
+  const activeOrigin =
+    typeof window !== 'undefined' &&
+    window.location.origin.startsWith('https://') &&
+    !window.location.hostname.includes('ais-dev-')
+      ? window.location.origin
+      : OFFICIAL_ANDROID_URL;
+
   const handleCopyUrl = () => {
-    navigator.clipboard?.writeText(OFFICIAL_ANDROID_URL);
+    navigator.clipboard?.writeText(activeOrigin);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleInstallClick = async () => {
     await install();
+  };
+
+  const handleDirectCloudApkBuild = async () => {
+    setApkBuilding(true);
+    setApkError('');
+    setApkStatus(isFa ? 'در حال ارسال درخواست ساخت مستقیم *.APK به سرور PWABuilder...' : 'Sending *.APK build request to PWABuilder CloudAPK...');
+
+    try {
+      const origin = activeOrigin;
+      const payload = {
+        additionalTrustedOrigins: [],
+        appVersion: '1.0.0.0',
+        appVersionCode: 1,
+        backgroundColor: '#090d16',
+        display: 'standalone',
+        enableNotifications: false,
+        enableSiteSettingsShortcut: true,
+        fallbackType: 'customtabs',
+        features: {
+          locationDelegation: { enabled: false },
+          playBilling: { enabled: false },
+        },
+        host: origin,
+        iconUrl: `${origin}/pwa-512x512.png`,
+        maskableIconUrl: `${origin}/pwa-maskable-512x512.png`,
+        includeSourceCode: false,
+        launcherName: 'SoilNailLRFD',
+        name: 'Soil Nail Design Suite',
+        navigationColor: '#090d16',
+        navigationColorDark: '#090d16',
+        navigationDividerColor: '#090d16',
+        navigationDividerColorDark: '#090d16',
+        orientation: 'any',
+        packageId: 'com.geomechanics.soilnail',
+        pwaUrl: `${origin}/`,
+        shortcuts: [],
+        signingMode: 'new',
+        signing: {
+          file: null,
+          alias: 'soilnail-release',
+          fullName: 'Soil Nail Design Suite',
+          organization: 'Geomechanics Engineering',
+          organizationalUnit: 'Engineering',
+          countryCode: 'IR',
+          keyPassword: 'SoilNailKey2026!',
+          storePassword: 'SoilNailStore2026!',
+        },
+        splashScreenFadeOutDuration: 300,
+        startUrl: '/',
+        themeColor: '#090d16',
+        themeColorDark: '#090d16',
+        webManifestUrl: `${origin}/manifest.webmanifest`,
+      };
+
+      const enqueueResp = await fetch('https://pwabuilder-cloudapk.azurewebsites.net/enqueuePackageJob', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'platform-identifier': 'SoilNailDesignSuite',
+          'platform-identifier-version': '1.0.0',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!enqueueResp.ok) {
+        throw new Error(`CloudAPK enqueue HTTP ${enqueueResp.status}`);
+      }
+
+      const { id: jobId, accessToken } = await enqueueResp.json();
+      setApkStatus(isFa ? 'در حال کامپایل و امضای دیجیتال فایل *.APK (حدود ۱۵ تا ۳۰ ثانیه)...' : 'Compiling and signing Android *.APK package (15-30s)...');
+
+      let completed = false;
+      for (let attempt = 0; attempt < 45; attempt++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const jobResp = await fetch(
+          `https://pwabuilder-cloudapk.azurewebsites.net/getPackageJob?id=${encodeURIComponent(jobId)}`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: 'no-store',
+          }
+        );
+        if (!jobResp.ok) continue;
+        const job = await jobResp.json();
+        if (job.status === 'Completed') {
+          completed = true;
+          break;
+        }
+        if (job.status === 'Failed') {
+          const lastLog = Array.isArray(job.logs) && job.logs.length > 0 ? job.logs[job.logs.length - 1] : '';
+          throw new Error(lastLog || 'CloudAPK build job failed');
+        }
+      }
+
+      if (!completed) {
+        throw new Error(isFa ? 'زمان انتظار ساخت APK به پایان رسید.' : 'CloudAPK packaging timed out.');
+      }
+
+      setApkStatus(isFa ? 'در حال استخراج مستقیم فایل *.APK آماده نصب...' : 'Extracting installable *.APK file...');
+      const zipResp = await fetch(
+        `https://pwabuilder-cloudapk.azurewebsites.net/downloadPackageZip?id=${encodeURIComponent(jobId)}`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: 'no-store',
+        }
+      );
+      if (!zipResp.ok) {
+        throw new Error(`Download HTTP ${zipResp.status}`);
+      }
+
+      const zipBlob = await zipResp.blob();
+      const zip = await JSZip.loadAsync(zipBlob);
+      const apkEntryName = Object.keys(zip.files).find((name) => name.toLowerCase().endsWith('.apk') && !zip.files[name].dir);
+
+      let downloadBlob: Blob = zipBlob;
+      let downloadName = 'SoilNailDesignSuite1.0-android-package.zip';
+
+      if (apkEntryName) {
+        const apkBytes = await zip.files[apkEntryName].async('blob');
+        downloadBlob = new Blob([apkBytes], { type: 'application/vnd.android.package-archive' });
+        downloadName = 'SoilNailDesignSuite1.0-arm64.apk';
+      }
+
+      const url = URL.createObjectURL(downloadBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = downloadName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setApkStatus(
+        isFa
+          ? `فایل ${downloadName} با موفقیت ساخته و دانلود شد.`
+          : `${downloadName} built and downloaded successfully.`
+      );
+    } catch (err) {
+      console.error(err);
+      setApkError(
+        isFa
+          ? 'سرور ابری PWABuilder به آدرس فعلی دسترسی عمومی نداشت (پیش‌نمایش خصوصی یا عدم انتشار). ابتدا نسخه منتشرشده (Share) را باز کنید یا از اسکریپت آفلاین build-apk.bat در پوشه پروژه استفاده نمایید.'
+          : 'CloudAPK could not reach this URL publicly (private preview or unpublished URL). Open the published Share URL or run build-apk.bat locally.'
+      );
+      setApkStatus('');
+    } finally {
+      setApkBuilding(false);
+    }
   };
 
   return (
@@ -243,37 +403,68 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
                   <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs">
                     <Download className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>
-                      {isFa ? 'تولید رایگان و مستقیم فایل *.APK با Microsoft PWABuilder' : 'Generate Free Signed APK with PWABuilder'}
+                      {isFa ? 'ساخت و دانلود مستقیم فایل *.APK (بدون نصب ابزار)' : 'Direct 1-Click Signed *.APK Build & Download'}
                     </span>
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-mono border border-cyan-500/30">
-                    Cloud APK
+                    Direct APK
                   </span>
                 </div>
                 <p className="text-slate-300 text-[11px] leading-relaxed">
                   {isFa
-                    ? 'اگر برای ارسال به همکاران، کارگاه یا آرشیو نرم‌افزاری به فایل فیزیکی امضاشده با پسوند *.apk نیاز دارید، سامانه رسمی Microsoft PWABuilder ظرف ۳۰ ثانیه بدون نیاز به Android Studio فایل APK اختصاصی این برنامه را می‌سازد:'
-                    : 'Microsoft PWABuilder packages this verified PWA into a signed standalone Android APK in 30 seconds with zero local SDKs required:'}
+                    ? 'این ابزار مستقیماً بستهٔ نصبی اندروید را ساخته و فایل آمادهٔ *.apk را برای نصب روی گوشی دانلود می‌کند (نیازمند دسترسی عمومی لینک منتشرشدهٔ برنامه):'
+                    : 'Builds and extracts the signed Android *.apk directly into your downloads (requires the published public app URL):'}
                 </p>
-                <a
-                  href={`https://www.pwabuilder.com/?url=${encodeURIComponent(OFFICIAL_ANDROID_URL)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-600/20 transition-all cursor-pointer"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>{isFa ? 'ورود به PWABuilder و دانلود فایل APK' : 'Open PWABuilder & Package APK'}</span>
-                </a>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleDirectCloudApkBuild}
+                    disabled={apkBuilding}
+                    className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+                  >
+                    {apkBuilding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                    <span>
+                      {apkBuilding
+                        ? isFa ? 'در حال ساخت APK...' : 'Building APK...'
+                        : isFa ? 'ساخت و دانلود مستقیم *.APK' : 'Build & Download *.APK'}
+                    </span>
+                  </button>
+
+                  <a
+                    href={`https://www.pwabuilder.com/?url=${encodeURIComponent(activeOrigin)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2.5 px-4 rounded-xl bg-cyan-600/90 hover:bg-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-600/20 transition-all cursor-pointer"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>{isFa ? 'باز کردن در PWABuilder' : 'Open in PWABuilder'}</span>
+                  </a>
+                </div>
+
+                {apkStatus && (
+                  <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-[11px] flex items-center gap-2">
+                    {apkBuilding ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                    <span>{apkStatus}</span>
+                  </div>
+                )}
+
+                {apkError && (
+                  <div className="p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-200 text-[11px] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{apkError}</span>
+                  </div>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-300 space-y-1.5">
                 <div className="font-bold text-amber-300">
-                  {isFa ? 'فایل راهنمای سریع ویندوز: build-apk.bat' : 'Desktop Helper Script: build-apk.bat'}
+                  {isFa ? 'ساخت آفلاین ARMv8 در ویندوز: build-apk.bat' : 'Offline ARMv8 APK Builder: build-apk.bat'}
                 </div>
                 <p className="text-slate-400">
                   {isFa
-                    ? 'در پوشه اصلی سورس پروژه، اسکریپت build-apk.bat و مستندات README_ANDROID_APP.md برای راهنمایی نصب مستقیم و دریافت خروجی APK قرار داده شده‌اند.'
-                    : 'Use build-apk.bat and README_ANDROID_APP.md in the project root for automated APK packaging instructions.'}
+                    ? 'در پوشه اصلی پروژه، اسکریپت build-apk.bat بدون نیاز به اجرای Vite build مستقیماً دارایی‌ها را از resources\\app_assets.bundle استخراج کرده و فایل release\\SoilNailDesignSuite1.0-arm64-v8a.apk را می‌سازد.'
+                    : 'Run build-apk.bat to unpack resources\\app_assets.bundle into dist\\ and compile release\\SoilNailDesignSuite1.0-arm64-v8a.apk.'}
                 </p>
               </div>
             </div>

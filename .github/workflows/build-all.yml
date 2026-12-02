@@ -1,4 +1,4 @@
-name: Build Windows EXE and Android APK
+name: Build Windows EXE and Android ARMv8 APK
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Build Web Application
         run: npm run build
@@ -41,7 +41,7 @@ jobs:
           if (-not (Test-Path $csc)) {
             $csc = "${env:SystemRoot}\Microsoft.NET\Framework\v4.0.30319\csc.exe"
           }
-          & $csc /nologo /optimize+ /target:winexe /win32icon:build\icon.ico /resource:build\app_assets.bundle,SoilNailAssets /out:release\SoilNailDesignSuite1.0.exe /r:System.dll scripts\SoilNailLauncher.cs
+          & $csc /nologo /optimize+ /target:winexe /main:SoilNailDesignSuite.Program /win32icon:build\icon.ico /resource:resources\app_assets.bundle,SoilNailAssets /out:release\SoilNailDesignSuite1.0.exe /r:System.dll scripts\SoilNailLauncher.cs
 
       - name: Upload Windows Standalone Artifact
         uses: actions/upload-artifact@v4
@@ -51,7 +51,7 @@ jobs:
             release/SoilNailDesignSuite1.0.exe
 
   build-android-apk:
-    name: Build Offline Android APK
+    name: Build Offline Android ARMv8 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -71,10 +71,10 @@ jobs:
 
       - name: Install and Build Web Distribution
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --legacy-peer-deps
           npm run build
 
-      - name: Build Offline Capacitor Android APK
+      - name: Build Offline Capacitor Android ARMv8 APK
         run: |
           cat << 'EOF' > capacitor.config.json
           {
@@ -84,19 +84,20 @@ jobs:
             "bundledWebRuntime": false
           }
           EOF
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/core@^6 @capacitor/cli@^6 @capacitor/android@^6
           npx cap add android
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
           cp -f public/app-icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+          node -e "const fs=require('fs');const p='android/app/build.gradle';let c=fs.readFileSync(p,'utf8');if(!c.includes('arm64-v8a')){c=c.replace(/defaultConfig\s*\{/,\"defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }\");fs.writeFileSync(p,c);}"
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
           cd ..
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/SoilNailDesignSuite1.0.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/SoilNailDesignSuite1.0-arm64-v8a.apk
 
-      - name: Upload Android APK Artifact
+      - name: Upload Android ARMv8 APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SoilNailDesignSuite1.0-Android-APK
-          path: release/SoilNailDesignSuite1.0.apk
+          name: SoilNailDesignSuite1.0-Android-ARMv8-APK
+          path: release/SoilNailDesignSuite1.0-arm64-v8a.apk

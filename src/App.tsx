@@ -2,7 +2,7 @@
  * AASHTO LRFD (2020) & FHWA-NHI-14-007 Soil Nail Wall Design Suite
  * Unified Dark Geotechnical Windows Desktop & Mobile/Android PWA Application
  */
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { DesignState, Language } from './types/nailing';
 import {
   SAMPLE_PROJECT_FROM_PDF,
@@ -11,6 +11,12 @@ import {
   normalizeDesignState,
 } from './constants/standardsData';
 import { calculateAll } from './utils/calculations';
+import {
+  isDesktopExeRuntime,
+  readLocalJson,
+  readPortableJson,
+  writePortableJson,
+} from './utils/portableStorage';
 import { DesktopHeader, MainTabId } from './components/DesktopHeader';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { DesignSummaryCard, DashboardTargetSection } from './components/DesignSummaryCard';
@@ -68,15 +74,29 @@ const MODULE_ORDER: CalcModuleId[] = [
   'cad',
 ];
 
+const WORKSPACE_STORAGE_KEY = 'soil_nail_workspace_v1';
+
+interface PersistedWorkspace {
+  lang?: Language;
+  zoomPercent?: number;
+  isCompactHeader?: boolean;
+  state?: DesignState;
+}
+
 export default function App() {
-  const [lang, setLang] = useState<Language>('fa');
-  const [history, setHistory] = useState<DesignState[]>([normalizeDesignState(SAMPLE_PROJECT_FROM_PDF)]);
+  const initialWorkspace = useMemo(() => readLocalJson<PersistedWorkspace>(WORKSPACE_STORAGE_KEY), []);
+  const [lang, setLang] = useState<Language>(initialWorkspace?.lang === 'en' ? 'en' : 'fa');
+  const [history, setHistory] = useState<DesignState[]>([
+    normalizeDesignState(initialWorkspace?.state ?? SAMPLE_PROJECT_FROM_PDF),
+  ]);
   const [historyIdx, setHistoryIdx] = useState<number>(0);
+  const hasUserEditedRef = useRef<boolean>(false);
 
   const state = history[historyIdx];
 
   const updateStateWithHistory = useCallback(
     (next: DesignState) => {
+      hasUserEditedRef.current = true;
       const normalized = normalizeDesignState(next);
       setHistory((prev) => {
         const sliced = prev.slice(0, historyIdx + 1);
@@ -105,9 +125,9 @@ export default function App() {
   const [isSummaryExpanded, setIsSummaryExpanded] = useState<boolean>(true);
 
   // Windows desktop ergonomics
-  const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [zoomPercent, setZoomPercent] = useState<number>(initialWorkspace?.zoomPercent ?? 100);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [isCompactHeader, setIsCompactHeader] = useState<boolean>(false);
+  const [isCompactHeader, setIsCompactHeader] = useState<boolean>(initialWorkspace?.isCompactHeader ?? false);
 
   // Modals
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
@@ -164,6 +184,36 @@ export default function App() {
     }
     return undefined;
   }, []);
+
+  useEffect(() => {
+    if (!isDesktopExeRuntime()) return;
+    let active = true;
+    readPortableJson<PersistedWorkspace>(WORKSPACE_STORAGE_KEY).then((diskData) => {
+      if (!active || !diskData || hasUserEditedRef.current) return;
+      if (diskData.lang === 'fa' || diskData.lang === 'en') setLang(diskData.lang);
+      if (typeof diskData.zoomPercent === 'number') setZoomPercent(diskData.zoomPercent);
+      if (typeof diskData.isCompactHeader === 'boolean') setIsCompactHeader(diskData.isCompactHeader);
+      if (diskData.state) {
+        setHistory([normalizeDesignState(diskData.state)]);
+        setHistoryIdx(0);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      writePortableJson<PersistedWorkspace>(WORKSPACE_STORAGE_KEY, {
+        lang,
+        zoomPercent,
+        isCompactHeader,
+        state,
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [lang, zoomPercent, isCompactHeader, state]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -228,6 +278,9 @@ export default function App() {
     const onNavGuide = () => setActiveMainTab('guide');
     const onNavCad = () => setActiveMainTab('cad');
     const onNavRefs = () => setActiveMainTab('refs');
+    const onNewProject = () => updateStateWithHistory(SAMPLE_PROJECT_FROM_PDF);
+    const onOpenProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-open'));
+    const onSaveProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-save'));
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('snda:open-report', onOpenReport);
@@ -235,6 +288,9 @@ export default function App() {
     window.addEventListener('snda:navigate-guide', onNavGuide);
     window.addEventListener('snda:navigate-cad', onNavCad);
     window.addEventListener('snda:navigate-refs', onNavRefs);
+    window.addEventListener('snda:new-project', onNewProject);
+    window.addEventListener('snda:open-project', onOpenProject);
+    window.addEventListener('snda:save-project', onSaveProject);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -243,8 +299,11 @@ export default function App() {
       window.removeEventListener('snda:navigate-guide', onNavGuide);
       window.removeEventListener('snda:navigate-cad', onNavCad);
       window.removeEventListener('snda:navigate-refs', onNavRefs);
+      window.removeEventListener('snda:new-project', onNewProject);
+      window.removeEventListener('snda:open-project', onOpenProject);
+      window.removeEventListener('snda:save-project', onSaveProject);
     };
-  }, [handleUndo, handleRedo, handleToggleFullscreen]);
+  }, [handleUndo, handleRedo, handleToggleFullscreen, updateStateWithHistory]);
 
   const handleNewProject = () => {
     updateStateWithHistory(SAMPLE_PROJECT_FROM_PDF);

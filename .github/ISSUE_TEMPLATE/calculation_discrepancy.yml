@@ -1,0 +1,48 @@
+name: Engineering Calculation Discrepancy
+description: Report a suspected formula error, unit conversion mismatch, resistance/load factor discrepancy, or standard citation issue in calculations.ts.
+title: "[Calculation Discrepancy]: "
+labels: ["engineering-verification", "calculations"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to report discrepancies in engineering equations, units, or AASHTO/FHWA limit-state checks (`src/utils/calculations.ts`).
+        Please review [Known Limitations](https://github.com/saeedjmza/Soil-Nailing/blob/main/docs/en/limitations.md) first to verify whether the item is already a documented scope boundary.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Engineering Module
+      options:
+        - "0. Preliminary Sizing (calculatePreliminaryNailingEstimate)"
+        - "1. Nail Head Load & Tendon Tension (calculateNailHeadTension / calculateTendonCapacity)"
+        - "2. Grout-Ground Pullout (calculatePulloutCapacity)"
+        - "3. Bearing Plate (calculateBearingPlate)"
+        - "4. Facing Flexure / Punching / Headed Studs (FacingSection)"
+        - "5. Corrosion Evaluation (evaluateCorrosionProtection)"
+        - "Reference Table (standardsData.ts) / Booklet Reporting"
+    validations:
+      required: true
+  - type: input
+    id: standard-ref
+    attributes:
+      label: Governing Code / Reference Clause
+      placeholder: "e.g., AASHTO LRFD 9th Ed. §11.12.6.2.2 or FHWA-NHI-14-007 Eq. 5.x"
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Exact Input Values & Units
+      description: List all inputs used (or describe the attached .snda project file).
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: Software Output vs. Expected Reference Value
+      placeholder: |
+        - Observed software output (with units):
+        - Expected reference / hand-calc value (with units):
+        - Step-by-step derivation or unit check:
+    validations:
+      required: true
