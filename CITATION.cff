@@ -8,6 +8,7 @@ authors:
     email: "s.jamali@modares.ac.ir"
     affiliation: "Tarbiat Modares University"
 version: "1.0"
+license: "Apache-2.0"
 repository-code: "https://github.com/saeedjmza/Soil-Nailing"
 url: "https://github.com/saeedjmza/Soil-Nailing"
 abstract: >-

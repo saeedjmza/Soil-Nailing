@@ -3,6 +3,7 @@ name: Build Windows EXE and Android ARMv8 APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -101,3 +102,48 @@ jobs:
         with:
           name: SoilNailDesignSuite1.0-Android-ARMv8-APK
           path: release/SoilNailDesignSuite1.0-arm64-v8a.apk
+
+  package-release:
+    name: Bundle Complete Package (Windows EXE + Android APK)
+    needs: [ build-windows, build-android-apk ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Windows EXE Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SoilNailDesignSuite1.0-Windows-EXE
+          path: pkg/Windows
+
+      - name: Download Android APK Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SoilNailDesignSuite1.0-Android-ARMv8-APK
+          path: pkg/Android
+
+      - name: Create Unified Complete Package ZIP
+        run: |
+          cp LICENSE README.md README_FA.md pkg/
+          mkdir -p release
+          cp pkg/Windows/SoilNailDesignSuite1.0.exe release/
+          cp pkg/Android/SoilNailDesignSuite1.0-arm64-v8a.apk release/
+          (cd pkg && zip -r ../release/SoilNailDesignSuite1.0-Complete-Package.zip .)
+
+      - name: Upload Unified Complete Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoilNailDesignSuite1.0-Complete-Package
+          path: release/SoilNailDesignSuite1.0-Complete-Package.zip
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/SoilNailDesignSuite1.0.exe
+            release/SoilNailDesignSuite1.0-arm64-v8a.apk
+            release/SoilNailDesignSuite1.0-Complete-Package.zip

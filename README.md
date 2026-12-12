@@ -7,7 +7,7 @@
 [![Version](https://img.shields.io/badge/version-1.0-blue.svg)](#download-and-releases)
 [![Standards](https://img.shields.io/badge/standards-AASHTO%20LRFD%202020%20%7C%20FHWA--NHI--14--007-indigo.svg)](#calculation-methods-and-engineering-references)
 [![Validation Status](https://img.shields.io/badge/verification-Pending%20Independent%20Benchmarks-amber.svg)](#verification-and-validation-status)
-[![License](https://img.shields.io/badge/license-Pending%20Selection-lightgrey.svg)](#license)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
 
 [فارسی (Persian Documentation)](./README_FA.md) • [Installation Guide](./docs/en/installation.md) • [User Guide](./docs/en/user-guide.md) • [Calculation Methods](./docs/en/calculation-method.md) • [Known Limitations](./docs/en/limitations.md) • [Validation Plan](./validation/README.md)
 
@@ -180,7 +180,7 @@ Contributions from geotechnical engineers, structural designers, and frontend/de
 
 ## License
 
-> **Pending License Selection (`Not specified`):** No `LICENSE` file is currently included in this repository. Until an open-source license (such as MIT, Apache-2.0, or GPL-3.0) is explicitly chosen and committed by the repository maintainer, standard copyright rules apply. Maintainer discussion on license selection is pending.
+This software is licensed under the **Apache License, Version 2.0** (`Apache-2.0`). See the [LICENSE](./LICENSE) file for the full terms, warranty disclaimer, and limitation of liability.
 
 ---
 

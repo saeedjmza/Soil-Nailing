@@ -9,7 +9,7 @@
 [![Version](https://img.shields.io/badge/version-1.0-blue.svg)](#دانلود-و-نسخه‌های-انتشار)
 [![Standards](https://img.shields.io/badge/standards-AASHTO%20LRFD%202020%20%7C%20FHWA--NHI--14--007-indigo.svg)](#روش‌های-محاسباتی-و-مراجع-مهندسی)
 [![Validation Status](https://img.shields.io/badge/verification-Pending%20Independent%20Benchmarks-amber.svg)](#وضعیت-راستی‌آزمایی-و-اعتبارسنجی)
-[![License](https://img.shields.io/badge/license-Pending%20Selection-lightgrey.svg)](#لایسنس-و-مجوز-انتشار)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
 
 [English README](./README.md) • [راهنمای نصب](./docs/fa/installation.md) • [راهنمای کاربری](./docs/fa/user-guide.md) • [مبانی و فرمول‌های محاسباتی](./docs/fa/calculation-method.md) • [محدودیت‌های شناخته‌شده](./docs/fa/limitations.md) • [چارچوب اعتبارسنجی](./validation/README.md)
 
@@ -184,7 +184,7 @@ npm run preview
 
 ## لایسنس و مجوز انتشار
 
-> **در انتظار تعیین لایسنس (`Not specified`):** در حال حاضر هیچ فایل `LICENSE` در مخزن قرار داده نشده است. تا زمان انتخاب و ثبت رسمی لایسنس متن‌باز (نظیر MIT، Apache-2.0 یا GPL-3.0) توسط صاحب مخزن، حقوق کپی‌رایت محفوظ است.
+این نرم‌افزار تحت مجوز متن‌باز **Apache License, Version 2.0 (`Apache-2.0`)** منتشر شده است. متن کامل شرایط استفاده، سلب مسئولیت و محدودیت مسئولیت در فایل [LICENSE](./LICENSE) موجود است.
 
 ---
 

@@ -90,9 +90,9 @@ Run `build-apk.bat` on Windows and select Option `[1]`:
 - **Pipeline:** Builds `dist/`, initializes Capacitor v6 Android project, configures `arm64-v8a` ABI filtering, runs Gradle `assembleDebug` (or release signing), and outputs:
   - `release\SoilNailDesignSuite1.0-arm64-v8a.apk`
 
-### Method B: Automated GitHub Actions Build
+### Method B: Automated GitHub Actions & Complete Package Build
 
-The workflow `.github/workflows/build-all.yml` defines CI build jobs for web, Windows portable `.exe`, and Android `.apk` artifacts.
+The workflow `.github/workflows/build-all.yml` (and `build-all.bat` locally) builds the Windows `.exe`, Android `arm64-v8a` `.apk`, and bundles both together with `LICENSE` and documentation into **`SoilNailDesignSuite1.0-Complete-Package.zip`**. When a GitHub release tag (`v*`) is pushed, all three release assets are attached automatically.
 
 ### Method C: PWA / WebAPK Installation
 

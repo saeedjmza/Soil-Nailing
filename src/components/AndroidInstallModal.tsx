@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import JSZip from 'jszip';
 import { AppLogo } from './common/AppLogo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import {
+  OFFICIAL_ANDROID_URL,
+  getActivePublicAppOrigin,
+  buildOrFetchAndroidApk,
+} from '../utils/apkBuilder';
 import {
   X,
   Smartphone,
@@ -19,8 +23,7 @@ import {
 } from 'lucide-react';
 import { Language } from '../types/nailing';
 
-export const OFFICIAL_ANDROID_URL =
-  'https://ais-pre-ngd2bk2rvmsm7bvtk2evdd-655471265608.europe-west2.run.app';
+export { OFFICIAL_ANDROID_URL };
 
 interface AndroidInstallModalProps {
   isOpen: boolean;
@@ -44,12 +47,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
 
   if (!isOpen) return null;
 
-  const activeOrigin =
-    typeof window !== 'undefined' &&
-    window.location.origin.startsWith('https://') &&
-    !window.location.hostname.includes('ais-dev-')
-      ? window.location.origin
-      : OFFICIAL_ANDROID_URL;
+  const activeOrigin = getActivePublicAppOrigin();
 
   const handleCopyUrl = () => {
     navigator.clipboard?.writeText(activeOrigin);
@@ -64,127 +62,14 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
   const handleDirectCloudApkBuild = async () => {
     setApkBuilding(true);
     setApkError('');
-    setApkStatus(isFa ? 'در حال ارسال درخواست ساخت مستقیم *.APK به سرور PWABuilder...' : 'Sending *.APK build request to PWABuilder CloudAPK...');
+    setApkStatus('');
 
     try {
-      const origin = activeOrigin;
-      const payload = {
-        additionalTrustedOrigins: [],
-        appVersion: '1.0.0.0',
-        appVersionCode: 1,
-        backgroundColor: '#090d16',
-        display: 'standalone',
-        enableNotifications: false,
-        enableSiteSettingsShortcut: true,
-        fallbackType: 'customtabs',
-        features: {
-          locationDelegation: { enabled: false },
-          playBilling: { enabled: false },
-        },
-        host: origin,
-        iconUrl: `${origin}/pwa-512x512.png`,
-        maskableIconUrl: `${origin}/pwa-maskable-512x512.png`,
-        includeSourceCode: false,
-        launcherName: 'SoilNailLRFD',
-        name: 'Soil Nail Design Suite',
-        navigationColor: '#090d16',
-        navigationColorDark: '#090d16',
-        navigationDividerColor: '#090d16',
-        navigationDividerColorDark: '#090d16',
-        orientation: 'any',
-        packageId: 'com.geomechanics.soilnail',
-        pwaUrl: `${origin}/`,
-        shortcuts: [],
-        signingMode: 'new',
-        signing: {
-          file: null,
-          alias: 'soilnail-release',
-          fullName: 'Soil Nail Design Suite',
-          organization: 'Geomechanics Engineering',
-          organizationalUnit: 'Engineering',
-          countryCode: 'IR',
-          keyPassword: 'SoilNailKey2026!',
-          storePassword: 'SoilNailStore2026!',
-        },
-        splashScreenFadeOutDuration: 300,
-        startUrl: '/',
-        themeColor: '#090d16',
-        themeColorDark: '#090d16',
-        webManifestUrl: `${origin}/manifest.webmanifest`,
-      };
-
-      const enqueueResp = await fetch('https://pwabuilder-cloudapk.azurewebsites.net/enqueuePackageJob', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'platform-identifier': 'SoilNailDesignSuite',
-          'platform-identifier-version': '1.0.0',
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!enqueueResp.ok) {
-        throw new Error(`CloudAPK enqueue HTTP ${enqueueResp.status}`);
-      }
-
-      const { id: jobId, accessToken } = await enqueueResp.json();
-      setApkStatus(isFa ? 'در حال کامپایل و امضای دیجیتال فایل *.APK (حدود ۱۵ تا ۳۰ ثانیه)...' : 'Compiling and signing Android *.APK package (15-30s)...');
-
-      let completed = false;
-      for (let attempt = 0; attempt < 45; attempt++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const jobResp = await fetch(
-          `https://pwabuilder-cloudapk.azurewebsites.net/getPackageJob?id=${encodeURIComponent(jobId)}`,
-          {
-            headers: { Authorization: `Bearer ${accessToken}` },
-            cache: 'no-store',
-          }
-        );
-        if (!jobResp.ok) continue;
-        const job = await jobResp.json();
-        if (job.status === 'Completed') {
-          completed = true;
-          break;
-        }
-        if (job.status === 'Failed') {
-          const lastLog = Array.isArray(job.logs) && job.logs.length > 0 ? job.logs[job.logs.length - 1] : '';
-          throw new Error(lastLog || 'CloudAPK build job failed');
-        }
-      }
-
-      if (!completed) {
-        throw new Error(isFa ? 'زمان انتظار ساخت APK به پایان رسید.' : 'CloudAPK packaging timed out.');
-      }
-
-      setApkStatus(isFa ? 'در حال استخراج مستقیم فایل *.APK آماده نصب...' : 'Extracting installable *.APK file...');
-      const zipResp = await fetch(
-        `https://pwabuilder-cloudapk.azurewebsites.net/downloadPackageZip?id=${encodeURIComponent(jobId)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: 'no-store',
-        }
-      );
-      if (!zipResp.ok) {
-        throw new Error(`Download HTTP ${zipResp.status}`);
-      }
-
-      const zipBlob = await zipResp.blob();
-      const zip = await JSZip.loadAsync(zipBlob);
-      const apkEntryName = Object.keys(zip.files).find((name) => name.toLowerCase().endsWith('.apk') && !zip.files[name].dir);
-
-      let downloadBlob: Blob = zipBlob;
-      let downloadName = 'SoilNailDesignSuite1.0-android-package.zip';
-
-      if (apkEntryName) {
-        const apkBytes = await zip.files[apkEntryName].async('blob');
-        downloadBlob = new Blob([apkBytes], { type: 'application/vnd.android.package-archive' });
-        downloadName = 'SoilNailDesignSuite1.0-arm64.apk';
-      }
-
-      const url = URL.createObjectURL(downloadBlob);
+      const built = await buildOrFetchAndroidApk((msg) => setApkStatus(msg), lang);
+      const url = URL.createObjectURL(built.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = downloadName;
+      a.download = built.fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -192,8 +77,8 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
 
       setApkStatus(
         isFa
-          ? `فایل ${downloadName} با موفقیت ساخته و دانلود شد.`
-          : `${downloadName} built and downloaded successfully.`
+          ? `فایل ${built.fileName} با موفقیت آماده و دانلود شد.`
+          : `${built.fileName} downloaded successfully.`
       );
     } catch (err) {
       console.error(err);

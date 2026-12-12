@@ -96,8 +96,8 @@ build-portable-exe.bat
 - **فرآیند:** ساخت `dist/`، راه‌اندازی پروژه Capacitor v6، فیلتر معماری `arm64-v8a`، اجرای Gradle و تولید فایل:
   - `release\SoilNailDesignSuite1.0-arm64-v8a.apk`
 
-### روش ب: ساخت خودکار با GitHub Actions
-گردش‌کار `.github/workflows/build-all.yml` برای ساخت خودکار نسخه‌های وب، ویندوز و اندروید در محیط ابری گیت‌هاب پیکربندی شده است.
+### روش ب: ساخت خودکار با GitHub Actions و پکیج یکپارچه
+گردش‌کار `.github/workflows/build-all.yml` (و اسکریپت محلی `build-all.bat`) نسخه ویندوز (`.exe`) و فایل نصبی اندروید (`arm64-v8a.apk`) را ساخته و همراه با فایل `LICENSE` و مستندات در یک پکیج یکپارچه با نام **`SoilNailDesignSuite1.0-Complete-Package.zip`** بسته‌بندی می‌کند. با انتشار تگ نسخه (`v*`)، هر سه فایل به‌صورت خودکار در GitHub Releases قرار می‌گیرند.
 
 ### روش ج: نصب وب‌اپلیکیشن پیشرونده (PWA)
 در صورتی که برنامه روی یک دامنه عمومی با پروتکل HTTPS میزبانی شده باشد:

@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `LICENSE` adopting **Apache License, Version 2.0 (`Apache-2.0`)** and license display inside `AboutModal.tsx`.
 - Bilingual open-source repository documentation (`README.md`, `README_FA.md`, `docs/en/*`, `docs/fa/*`).
 - Community contribution guidelines (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`), citation metadata (`CITATION.cff`), and GitHub Issue / Pull Request templates (including a dedicated geotechnical calculation discrepancy report template).
 - Reproducible engineering verification framework templates under `validation/` (pending execution of independent benchmark tests).

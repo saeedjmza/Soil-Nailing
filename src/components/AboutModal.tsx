@@ -12,6 +12,7 @@ import {
   Layers,
   X,
   Cpu,
+  Scale,
 } from 'lucide-react';
 
 interface Props {
@@ -78,13 +79,19 @@ export const AboutModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono text-[11px] font-bold flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5" />
-                <span>v1.0</span>
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] font-bold flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5" />
+                  <span>Apache-2.0</span>
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono text-[11px] font-bold flex items-center gap-1.5">
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>v1.0</span>
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-800/80 text-[11px]">
               <div className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
@@ -104,6 +111,13 @@ export const AboutModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
                 <div>
                   <div className="font-bold text-slate-200">{isFa ? 'گزارش رسمی دوزبانه' : 'Bilingual Reporting'}</div>
                   <div className="text-slate-400 mt-0.5">{isFa ? 'دفترچه محاسبات فارسی/انگلیسی با جداول کنترل' : 'Persian RTL & English LTR PDF Booklet'}</div>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-900/70 border border-emerald-500/25 flex items-start gap-2">
+                <Scale className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-slate-200">{isFa ? 'مجوز انتشار (License)' : 'Open-Source License'}</div>
+                  <div className="text-emerald-300 font-semibold mt-0.5 font-mono" dir="ltr">Apache License 2.0 (Apache-2.0)</div>
                 </div>
               </div>
             </div>

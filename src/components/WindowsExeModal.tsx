@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import { Language } from '../types/nailing';
 import { AppLogo } from './common/AppLogo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { buildOrFetchAndroidApk } from '../utils/apkBuilder';
 import {
   X,
   Monitor,
@@ -20,6 +21,9 @@ import {
   ExternalLink,
   CheckCircle2,
   Cpu,
+  Smartphone,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 
 interface Props {
@@ -32,6 +36,9 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
   const [activeTab, setActiveTab] = useState<'native-exe' | 'desktop-pwa' | 'portable-zip'>('native-exe');
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
+  const [includeApkInZip, setIncludeApkInZip] = useState(true);
+  const [zipStatus, setZipStatus] = useState('');
+  const [zipWarning, setZipWarning] = useState('');
   const { isInstallable, isInstalled, install } = usePWAInstall();
 
   if (!isOpen) return null;
@@ -68,6 +75,9 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
 
   const handleDownloadPortableZip = async () => {
     setDownloadingZip(true);
+    setZipStatus(isFa ? 'در حال آماده‌سازی فایل‌های ویندوز...' : 'Preparing Windows files...');
+    setZipWarning('');
+
     try {
       const zip = new JSZip();
 
@@ -108,16 +118,21 @@ Set WshShell = Nothing
       const readmeFa = `========================================================================
 نرم‌افزار محاسبات و طراحی دیوارهای نیلینگ (Soil Nail Wall Design Suite v1.0)
 مطابق آیین‌نامه AASHTO LRFD (2020) و راهنمای FHWA-NHI-14-007 (GEC-7)
+مجوز انتشار متن‌باز: Apache License 2.0 (Apache-2.0)
 ========================================================================
 روش اجرا در ویندوز:
-۱- روی فایل SoilNail_Design_Suite.vbs یا SoilNail_Design_Suite.bat دو بار کلیک کنید تا در پنجره مستقل دسکتاپ بدون نوار مرورگر باز شود.
-۲- یا فایل SoilNail_Design_Suite_Offline.html را مستقیماً باز کنید.
-۳- برای ساخت تک‌فایل اجرایی *.exe بومی بدون نیاز به اینترنت، اسکریپت build-portable-exe.bat را در پوشه سورس اجرا نمایید (کامپایل ۲ ثانیه‌ای با csc.exe).
+۱- روی فایل Windows\\SoilNail_Design_Suite.vbs یا Windows\\SoilNail_Design_Suite.bat دو بار کلیک کنید تا در پنجره مستقل دسکتاپ بدون نوار مرورگر باز شود.
+۲- یا فایل Windows\\SoilNail_Design_Suite_Offline.html را مستقیماً باز کنید.
+۳- برای ساخت تک‌فایل اجرایی *.exe بومی، اسکریپت build-portable-exe.bat را در مخزن پروژه اجرا نمایید.
+
+نصب نسخه اندروید:
+- در صورت وجود فایل Android\\SoilNailDesignSuite1.0-arm64-v8a.apk، آن را به گوشی منتقل و نصب کنید.
+- برای کامپایل آفلاین از کد منبع، از اسکریپت build-apk.bat یا GitHub Actions استفاده کنید.
 `;
 
-      zip.file('SoilNail_Design_Suite.bat', batContent);
-      zip.file('SoilNail_Design_Suite.vbs', vbsContent);
-      zip.file('SoilNail_Design_Suite_App.hta', htaContent);
+      zip.file('Windows/SoilNail_Design_Suite.bat', batContent);
+      zip.file('Windows/SoilNail_Design_Suite.vbs', vbsContent);
+      zip.file('Windows/SoilNail_Design_Suite_App.hta', htaContent);
       zip.file('README.txt', readmeFa);
 
       let htmlContent = '';
@@ -130,19 +145,59 @@ Set WshShell = Nothing
       if (!htmlContent) {
         htmlContent = document.documentElement.outerHTML;
       }
-      zip.file('SoilNail_Design_Suite_Offline.html', htmlContent);
+      zip.file('Windows/SoilNail_Design_Suite_Offline.html', htmlContent);
 
+      let apkIncluded = false;
+      if (includeApkInZip) {
+        try {
+          const builtApk = await buildOrFetchAndroidApk(
+            (msg) => setZipStatus(msg),
+            lang
+          );
+          zip.file(`Android/${builtApk.fileName}`, builtApk.blob);
+          apkIncluded = true;
+        } catch (apkErr) {
+          console.warn('Could not embed Android APK into ZIP:', apkErr);
+          zip.file(
+            'Android/APK_INFO.txt',
+            'Real *.APK binary could not be fetched from this private/offline origin during ZIP generation.\n' +
+              'To generate or download the signed ARMv8 APK:\n' +
+              '1. Run build-apk.bat in the project repository root, OR\n' +
+              '2. Download the prebuilt package from https://github.com/saeedjmza/Soil-Nailing/releases\n'
+          );
+          setZipWarning(
+            isFa
+              ? 'پکیج ویندوز ساخته شد، اما فایل APK از آدرس فعلی قابل دریافت نبود (نیازمند آدرس عمومی منتشرشده یا اجرای build-apk.bat).'
+              : 'Windows package built, but APK could not be fetched from this non-public URL (use a published URL or build-apk.bat).'
+          );
+        }
+      }
+
+      setZipStatus(isFa ? 'در حال فشرده‌سازی پکیج نهایی ZIP...' : 'Compressing final ZIP package...');
       const content = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(content);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'SoilNail_Design_Suite_Portable_Windows.zip';
+      a.download = apkIncluded
+        ? 'SoilNail_Design_Suite_Complete_Package_Win_Android.zip'
+        : 'SoilNail_Design_Suite_Portable_Windows.zip';
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+
+      if (apkIncluded) {
+        setZipStatus(
+          isFa
+            ? 'پکیج کامل شامل نسخه ویندوز و فایل نصبی اندروید (*.APK) با موفقیت دانلود شد.'
+            : 'Complete package containing Windows portable files and Android *.APK downloaded.'
+        );
+      } else {
+        setZipStatus(isFa ? 'بسته پرتابل ویندوز با موفقیت دانلود شد.' : 'Portable Windows package downloaded.');
+      }
     } catch (err) {
       console.error(err);
+      setZipStatus('');
     } finally {
       setDownloadingZip(false);
     }
@@ -221,7 +276,7 @@ Set WshShell = Nothing
             }`}
           >
             <FolderArchive className="w-3.5 h-3.5" />
-            <span>{isFa ? 'دانلود مستقیم بسته پرتابل (.ZIP)' : 'Portable Package (.ZIP)'}</span>
+            <span>{isFa ? 'پکیج کامل ویندوز + APK (.ZIP)' : 'Complete Package + APK (.ZIP)'}</span>
           </button>
         </div>
 
@@ -351,28 +406,49 @@ Set WshShell = Nothing
                   <ShieldCheck className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
                   <div>
                     <h4 className="font-bold text-sm text-slate-100">
-                      {isFa ? 'دانلود آنی بسته پرتابل ویندوز (ZIP / Offline HTML)' : 'Instant Portable Bundle Download'}
+                      {isFa ? 'دانلود بسته کامل ویندوز و اندروید (.ZIP)' : 'Complete Windows + Android Package (.ZIP)'}
                     </h4>
                     <p className="text-slate-300 mt-1 text-xs leading-relaxed">
                       {isFa
-                        ? 'شامل فایل‌های اجرایی .bat، .vbs (اجرای بی‌صدا)، .hta و نسخه تک‌فایل تماماً آفلاین HTML برای انتقال سریع با فلش مموری.'
-                        : 'Includes .bat, silent .vbs, .hta, and standalone single-file HTML for instant USB portable execution.'}
+                        ? 'شامل فایل‌های اجرای مستقل ویندوز (.bat، .vbs، .hta و HTML تک‌فایل) به همراه فایل نصبی اندروید (*.APK) در یک پکیج ZIP یکپارچه.'
+                        : 'Bundles standalone Windows launchers (.bat, .vbs, .hta, offline HTML) together with the Android *.APK installer inside a single ZIP package.'}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-900/90 border border-emerald-500/30 text-xs text-slate-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeApkInZip}
+                    onChange={(e) => setIncludeApkInZip(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                  />
+                  <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="font-semibold">
+                    {isFa
+                      ? 'قرار دادن فایل نصبی اندروید (Android *.APK) داخل پکیج ZIP'
+                      : 'Include Android *.APK installer inside the ZIP package'}
+                  </span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <button
                     type="button"
                     onClick={handleDownloadPortableZip}
                     disabled={downloadingZip}
                     className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold shadow-md transition disabled:opacity-50 cursor-pointer"
                   >
-                    <FolderArchive className="w-4 h-4" />
+                    {downloadingZip ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FolderArchive className="w-4 h-4" />
+                    )}
                     <span>
                       {downloadingZip
-                        ? isFa ? 'در حال ایجاد ZIP...' : 'Generating ZIP...'
-                        : isFa ? 'دانلود بسته پرتابل ویندوز (.ZIP)' : 'Download Portable Suite (.ZIP)'}
+                        ? isFa ? 'در حال ساخت پکیج ZIP...' : 'Building Package ZIP...'
+                        : includeApkInZip
+                        ? isFa ? 'دانلود پکیج کامل (ویندوز + APK)' : 'Download Full Package (Win + APK)'
+                        : isFa ? 'دانلود بسته پرتابل ویندوز (.ZIP)' : 'Download Windows Package (.ZIP)'}
                     </span>
                   </button>
 
@@ -390,6 +466,24 @@ Set WshShell = Nothing
                     </span>
                   </button>
                 </div>
+
+                {zipStatus && (
+                  <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-[11px] flex items-center gap-2">
+                    {downloadingZip ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    )}
+                    <span>{zipStatus}</span>
+                  </div>
+                )}
+
+                {zipWarning && (
+                  <div className="p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-200 text-[11px] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{zipWarning}</span>
+                  </div>
+                )}
               </div>
             </div>
           )}
