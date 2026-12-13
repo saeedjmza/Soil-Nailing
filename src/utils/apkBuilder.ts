@@ -59,7 +59,7 @@ async function tryFetchBundledApk(): Promise<BuiltApkPackage | null> {
 
 export async function buildOrFetchAndroidApk(
   onStatus?: (msg: string) => void,
-  lang: 'fa' | 'en' = 'fa'
+  lang: 'fa' | 'en' = 'en'
 ): Promise<BuiltApkPackage> {
   const isFa = lang === 'fa';
 

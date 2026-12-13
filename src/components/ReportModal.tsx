@@ -5,7 +5,7 @@
  */
 import React, { useRef, useState } from 'react';
 import { DesignState, FullCalculationResults, Language } from '../types/nailing';
-import { DEFAULT_SYSTEM_SPECS } from '../constants/standardsData';
+import { DEFAULT_SYSTEM_SPECS, localizeDesignMetadata } from '../constants/standardsData';
 import { DEFAULT_DEVELOPER_PROFILE, DEFAULT_DEVELOPER_GITHUB } from './DeveloperProfileSection';
 import { TRANSLATIONS } from '../utils/translations';
 import {
@@ -48,7 +48,8 @@ export const ReportModal: React.FC<Props> = ({
   if (!inline && !isOpen) return null;
   const isFa = lang === 'fa';
   const t = TRANSLATIONS[lang];
-  const { metadata, tendon, pullout, plate, facing, corrosion } = state;
+  const { tendon, pullout, plate, facing, corrosion } = state;
+  const metadata = localizeDesignMetadata(state.metadata, lang);
   const sys = state.system || DEFAULT_SYSTEM_SPECS;
 
   const handlePrint = () => {
@@ -188,7 +189,7 @@ export const ReportModal: React.FC<Props> = ({
                 </div>
 
                 <div className={`font-mono text-[11px] text-slate-700 space-y-0.5 ${isFa ? 'text-left' : 'text-right'}`}>
-                  <div><strong>{isFa ? 'تاریخ:' : 'Date:'}</strong> {metadata.date || '1405/07/11'}</div>
+                  <div><strong>{isFa ? 'تاریخ:' : 'Date:'}</strong> {metadata.date || (isFa ? '1405/07/11' : '2026-10-03')}</div>
                   <div><strong>{isFa ? 'شماره مدرک:' : 'Doc No:'}</strong> {metadata.projectNumber || 'CALC-SN-01'}</div>
                   <div><strong>{isFa ? 'وضعیت مدرک:' : 'Status:'}</strong> {isFa ? 'طراحی نهایی (ویرایش ۰)' : 'Final Design (Rev 0)'}</div>
                 </div>

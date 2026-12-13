@@ -1,7 +1,7 @@
 /**
  * AASHTO LRFD (9th Ed, 2020) & FHWA-NHI-14-007 (GEC 7) Reference Tables & Presets
  */
-import { DesignState, SystemSpecsInputs } from '../types/nailing';
+import { DesignState, Language, ProjectMetadata, SystemSpecsInputs } from '../types/nailing';
 
 export const DEFAULT_SYSTEM_SPECS: SystemSpecsInputs = {
   wallHeight: 12.0,
@@ -249,18 +249,104 @@ export const STANDARD_MESH_OPTIONS: StandardMeshOption[] = [
   { labelFa: 'φ12 @ 150×150 mm', labelEn: 'φ12 @ 150×150 mm (754 mm²/m)', wireDiameterMm: 12, spacingMm: 150, areaMm2PerM: 754 },
 ];
 
+export const SAMPLE_METADATA_FA: ProjectMetadata = {
+  projectName: 'طراحی سیستم میخ‌کوبی ترانشه و دیواره (نمونه استاندارد)',
+  projectNumber: 'CALC-SN-1405-01',
+  client: 'کارفرمای محترم پروژه',
+  consultant: 'مهندسین مشاور ژئوتکنیک و سازه',
+  designer: 'کارشناس ژئوتکنیک',
+  checker: 'مدیر فنی ژئوتکنیک',
+  date: '1405/07/11',
+  notes: 'طراحی بر مبنای AASHTO LRFD (US-9th Ed, 2020) و FHWA-NHI-14-007 (GEC 7)',
+};
+
+export const SAMPLE_METADATA_EN: ProjectMetadata = {
+  projectName: 'Soil Nail Retaining Wall Design (Standard Benchmark Project)',
+  projectNumber: 'CALC-SN-2026-01',
+  client: 'Project Owner / Client Organization',
+  consultant: 'Geotechnical & Structural Consulting Engineers',
+  designer: 'Geotechnical Design Engineer',
+  checker: 'Principal Geotechnical Checker',
+  date: '2026-10-03',
+  notes: 'Designed in accordance with AASHTO LRFD (9th Ed., 2020) & FHWA-NHI-14-007 (GEC-7)',
+};
+
+export const DEEP_METADATA_FA: ProjectMetadata = {
+  projectName: 'گودبرداری عمیق شهری (پایدارسازی موقت ۱۸ متری)',
+  projectNumber: 'EXCAV-2026-01',
+  client: 'کارفرمای پروژه',
+  consultant: 'مهندسین مشاور خاک و پایه',
+  designer: 'مهندس محاسب ژئوتکنیک',
+  checker: 'مدیر کنترل فنی',
+  date: '1405/01/20',
+  notes: 'پروژه موقت پایدارسازی ترانشه گودبرداری به عمق ۱۸ متر با سیستم میخ‌کوبی (معاف از حفاظت خوردگی دائم)',
+};
+
+export const DEEP_METADATA_EN: ProjectMetadata = {
+  projectName: 'Deep Urban Excavation (18m Temporary Soil Nail Wall)',
+  projectNumber: 'EXCAV-2026-01',
+  client: 'Project Owner',
+  consultant: 'Soil & Foundation Consulting Engineers',
+  designer: 'Geotechnical Calculation Engineer',
+  checker: 'Technical Control Manager',
+  date: '2026-04-09',
+  notes: 'Temporary 18m deep excavation stabilization system using soil nailing (exempt from permanent corrosion protection)',
+};
+
+const SOIL_DESC_PAIRS: Array<{ fa: string; en: string }> = [
+  { fa: 'ماسه / شن هوازده', en: 'Sand / Weathered Gravel' },
+  { fa: 'ماسه لای‌دار ریزدانه', en: 'Fine Silty Sand' },
+  { fa: 'ماسه و شن (150 kPa)', en: 'Sand/Gravel (150 kPa)' },
+  { fa: 'ماسه لای‌دار (125 kPa)', en: 'Silty Sand (125 kPa)' },
+  { fa: 'رس سخت (50 kPa)', en: 'Stiff Clay (50 kPa)' },
+  { fa: 'ماسه سنگ هوازده (250 kPa)', en: 'Sandstone (250 kPa)' },
+  { fa: 'مارن/سنگ آهک (350 kPa)', en: 'Limestone (350 kPa)' },
+  { fa: 'دولومیت درزه‌دار (600 kPa)', en: 'Dolomite (600 kPa)' },
+  ...PRESUMPTIVE_BOND_STRENGTHS.map((p) => ({ fa: p.soilDescriptionFa, en: p.soilDescriptionEn })),
+];
+
+export function localizeSoilDescription(key: string | undefined, lang: Language): string {
+  if (!key) return '';
+  const hit = SOIL_DESC_PAIRS.find((p) => p.fa === key || p.en === key);
+  if (!hit) return key;
+  return lang === 'fa' ? hit.fa : hit.en;
+}
+
+export function localizeDesignMetadata(metadata: ProjectMetadata, lang: Language): ProjectMetadata {
+  const targetSample = lang === 'fa' ? SAMPLE_METADATA_FA : SAMPLE_METADATA_EN;
+  const targetDeep = lang === 'fa' ? DEEP_METADATA_FA : DEEP_METADATA_EN;
+  const isSample =
+    metadata.projectName === SAMPLE_METADATA_FA.projectName ||
+    metadata.projectName === SAMPLE_METADATA_EN.projectName;
+  const isDeep =
+    metadata.projectName === DEEP_METADATA_FA.projectName ||
+    metadata.projectName === DEEP_METADATA_EN.projectName;
+
+  if (!isSample && !isDeep) return metadata;
+  const from = isSample
+    ? lang === 'fa'
+      ? SAMPLE_METADATA_EN
+      : SAMPLE_METADATA_FA
+    : lang === 'fa'
+    ? DEEP_METADATA_EN
+    : DEEP_METADATA_FA;
+  const to = isSample ? targetSample : targetDeep;
+
+  return {
+    projectName: metadata.projectName === from.projectName ? to.projectName : metadata.projectName,
+    projectNumber: metadata.projectNumber === from.projectNumber ? to.projectNumber : metadata.projectNumber,
+    client: metadata.client === from.client ? to.client : metadata.client,
+    consultant: metadata.consultant === from.consultant ? to.consultant : metadata.consultant,
+    designer: metadata.designer === from.designer ? to.designer : metadata.designer,
+    checker: metadata.checker === from.checker ? to.checker : metadata.checker,
+    date: metadata.date === from.date ? to.date : metadata.date,
+    notes: metadata.notes === from.notes ? to.notes : metadata.notes,
+  };
+}
+
 // Presets
 export const SAMPLE_PROJECT_FROM_PDF: DesignState = {
-  metadata: {
-    projectName: 'طراحی سیستم میخ‌کوبی ترانشه و دیواره (نمونه استاندارد)',
-    projectNumber: 'CALC-SN-1405-01',
-    client: 'کارفرمای محترم پروژه',
-    consultant: 'مهندسین مشاور ژئوتکنیک و سازه',
-    designer: 'کارشناس ژئوتکنیک',
-    checker: 'مدیر فنی ژئوتکنیک',
-    date: '1405/07/11',
-    notes: 'طراحی بر مبنای AASHTO LRFD (US-9th Ed, 2020) و FHWA-NHI-14-007 (GEC 7)',
-  },
+  metadata: { ...SAMPLE_METADATA_EN },
   system: {
     wallHeight: 12.0,
     wallBatterDeg: 0,
@@ -285,7 +371,7 @@ export const SAMPLE_PROJECT_FROM_PDF: DesignState = {
     effectiveBondLength: 7.0, // m (L_p)
     bondStrength: 150, // kPa (q_u)
     phiPO: 0.65,
-    soilDescriptionKey: 'ماسه / شن هوازده',
+    soilDescriptionKey: 'Sand / Weathered Gravel',
   },
   plate: {
     plateWidth: 20.0, // cm (200x200 mm)
@@ -362,16 +448,7 @@ export const SAMPLE_PROJECT_FROM_PDF: DesignState = {
 };
 
 export const DEEP_EXCAVATION_PRESET: DesignState = {
-  metadata: {
-    projectName: 'گودبرداری عمیق شهری (پایدارسازی موقت ۱۸ متری)',
-    projectNumber: 'EXCAV-2026-01',
-    client: 'کارفرمای پروژه',
-    consultant: 'مهندسین مشاور خاک و پایه',
-    designer: 'مهندس محاسب ژئوتکنیک',
-    checker: 'مدیر کنترل فنی',
-    date: '1405/01/20',
-    notes: 'پروژه موقت پایدارسازی ترانشه گودبرداری به عمق ۱۸ متر با سیستم میخ‌کوبی (معاف از حفاظت خوردگی دائم)',
-  },
+  metadata: { ...DEEP_METADATA_EN },
   system: {
     wallHeight: 18.0,
     wallBatterDeg: 5,
@@ -396,7 +473,7 @@ export const DEEP_EXCAVATION_PRESET: DesignState = {
     effectiveBondLength: 6.5,
     bondStrength: 125,
     phiPO: 0.65,
-    soilDescriptionKey: 'ماسه لای‌دار ریزدانه',
+    soilDescriptionKey: 'Fine Silty Sand',
   },
   plate: {
     plateWidth: 20.0,
@@ -519,4 +596,23 @@ export function normalizeDesignState(raw: Partial<DesignState> | DesignState): D
       },
     },
   };
+}
+
+export function localizePresetState(state: DesignState, lang: Language): DesignState {
+  return {
+    ...state,
+    metadata: localizeDesignMetadata(state.metadata, lang),
+    pullout: {
+      ...state.pullout,
+      soilDescriptionKey: localizeSoilDescription(state.pullout.soilDescriptionKey, lang),
+    },
+  };
+}
+
+export function getSampleProject(lang: Language): DesignState {
+  return localizePresetState(SAMPLE_PROJECT_FROM_PDF, lang);
+}
+
+export function getDeepExcavationPreset(lang: Language): DesignState {
+  return localizePresetState(DEEP_EXCAVATION_PRESET, lang);
 }

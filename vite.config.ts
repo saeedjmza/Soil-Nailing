@@ -31,8 +31,8 @@ export default defineConfig(() => {
           orientation: 'any',
           scope: '/',
           start_url: '/',
-          dir: 'rtl',
-          lang: 'fa',
+          dir: 'ltr',
+          lang: 'en',
           categories: ['productivity', 'utilities', 'education'],
           icons: [
             {

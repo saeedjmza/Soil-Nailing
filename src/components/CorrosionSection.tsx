@@ -443,8 +443,8 @@ export const CorrosionSection: React.FC<Props> = ({
                         }
                         className="w-full px-2.5 py-2 text-xs border border-slate-700 rounded-xl bg-slate-900 text-slate-100"
                       >
-                        <option value="PVC">PVC موج‌دار (Corrugated PVC)</option>
-                        <option value="HDPE">HDPE موج‌دار (Corrugated HDPE)</option>
+                        <option value="PVC">{isFa ? 'PVC موج‌دار (Corrugated PVC)' : 'Corrugated PVC'}</option>
+                        <option value="HDPE">{isFa ? 'HDPE موج‌دار (Corrugated HDPE)' : 'Corrugated HDPE'}</option>
                       </select>
                     </div>
 

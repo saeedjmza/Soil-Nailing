@@ -32,7 +32,12 @@ function pack() {
 
   const allFiles = getAllFiles(DIST_DIR).filter((fullPath) => {
     const relPath = path.relative(DIST_DIR, fullPath).replace(/\\/g, '/');
-    return !relPath.startsWith('assets/aistudio/') && !relPath.endsWith('.map');
+    return (
+      !relPath.startsWith('assets/aistudio/') &&
+      !relPath.endsWith('.map') &&
+      !relPath.endsWith('.apk') &&
+      relPath !== 'SoilNail_Design_Suite_Offline.html'
+    );
   });
 
   console.log(`Packing ${allFiles.length} production files from dist into resources/app_assets.bundle...`);

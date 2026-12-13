@@ -98,7 +98,7 @@ export const ProjectInfoCard: React.FC<Props> = ({ metadata, onChange, lang, onO
             { key: 'consultant' as const, label: t.consultant, placeholder: isFa ? 'مهندسین مشاور ژئوتکنیک' : 'Consulting Engineers' },
             { key: 'designer' as const, label: t.designer, placeholder: isFa ? 'نام مهندس محاسب' : 'Design Engineer' },
             { key: 'checker' as const, label: t.checker, placeholder: isFa ? 'نام کنترل‌کننده فنی' : 'Technical Checker' },
-            { key: 'date' as const, label: t.date, placeholder: '1405/07/11', mono: true },
+            { key: 'date' as const, label: t.date, placeholder: isFa ? '1405/07/11' : '2026-10-03', mono: true },
             { key: 'notes' as const, label: t.notes, placeholder: isFa ? 'فرضیات و شرایط ساختگاه پروژه' : 'Site conditions & assumptions' },
           ].map((field) => (
             <div key={field.key} className={field.key === 'projectName' || field.key === 'notes' ? 'sm:col-span-2' : ''}>

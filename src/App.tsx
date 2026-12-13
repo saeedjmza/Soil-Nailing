@@ -5,10 +5,11 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { DesignState, Language } from './types/nailing';
 import {
-  SAMPLE_PROJECT_FROM_PDF,
-  DEEP_EXCAVATION_PRESET,
   DEFAULT_SYSTEM_SPECS,
   normalizeDesignState,
+  localizePresetState,
+  getSampleProject,
+  getDeepExcavationPreset,
 } from './constants/standardsData';
 import { calculateAll } from './utils/calculations';
 import {
@@ -85,9 +86,13 @@ interface PersistedWorkspace {
 
 export default function App() {
   const initialWorkspace = useMemo(() => readLocalJson<PersistedWorkspace>(WORKSPACE_STORAGE_KEY), []);
-  const [lang, setLang] = useState<Language>(initialWorkspace?.lang === 'en' ? 'en' : 'fa');
+  const initialLang: Language = initialWorkspace?.lang === 'fa' ? 'fa' : 'en';
+  const [lang, setLang] = useState<Language>(initialLang);
   const [history, setHistory] = useState<DesignState[]>([
-    normalizeDesignState(initialWorkspace?.state ?? SAMPLE_PROJECT_FROM_PDF),
+    localizePresetState(
+      normalizeDesignState(initialWorkspace?.state ?? getSampleProject(initialLang)),
+      initialLang
+    ),
   ]);
   const [historyIdx, setHistoryIdx] = useState<number>(0);
   const hasUserEditedRef = useRef<boolean>(false);
@@ -190,11 +195,13 @@ export default function App() {
     let active = true;
     readPortableJson<PersistedWorkspace>(WORKSPACE_STORAGE_KEY).then((diskData) => {
       if (!active || !diskData || hasUserEditedRef.current) return;
-      if (diskData.lang === 'fa' || diskData.lang === 'en') setLang(diskData.lang);
+      const diskLang: Language =
+        diskData.lang === 'fa' || diskData.lang === 'en' ? diskData.lang : 'en';
+      setLang(diskLang);
       if (typeof diskData.zoomPercent === 'number') setZoomPercent(diskData.zoomPercent);
       if (typeof diskData.isCompactHeader === 'boolean') setIsCompactHeader(diskData.isCompactHeader);
       if (diskData.state) {
-        setHistory([normalizeDesignState(diskData.state)]);
+        setHistory([localizePresetState(normalizeDesignState(diskData.state), diskLang)]);
         setHistoryIdx(0);
       }
     });
@@ -278,7 +285,7 @@ export default function App() {
     const onNavGuide = () => setActiveMainTab('guide');
     const onNavCad = () => setActiveMainTab('cad');
     const onNavRefs = () => setActiveMainTab('refs');
-    const onNewProject = () => updateStateWithHistory(SAMPLE_PROJECT_FROM_PDF);
+    const onNewProject = () => updateStateWithHistory(getSampleProject(lang));
     const onOpenProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-open'));
     const onSaveProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-save'));
 
@@ -303,14 +310,14 @@ export default function App() {
       window.removeEventListener('snda:open-project', onOpenProject);
       window.removeEventListener('snda:save-project', onSaveProject);
     };
-  }, [handleUndo, handleRedo, handleToggleFullscreen, updateStateWithHistory]);
+  }, [handleUndo, handleRedo, handleToggleFullscreen, updateStateWithHistory, lang]);
 
   const handleNewProject = () => {
-    updateStateWithHistory(SAMPLE_PROJECT_FROM_PDF);
+    updateStateWithHistory(getSampleProject(lang));
   };
 
   const handleLoadDeepPreset = () => {
-    updateStateWithHistory(DEEP_EXCAVATION_PRESET);
+    updateStateWithHistory(getDeepExcavationPreset(lang));
   };
 
   const isTemporarySystem = state.corrosion.designLife === 'temporary';
@@ -377,7 +384,11 @@ export default function App() {
         results={results}
         onUpdateState={updateStateWithHistory}
         lang={lang}
-        onToggleLang={() => setLang((p) => (p === 'fa' ? 'en' : 'fa'))}
+        onToggleLang={() => {
+          const nextLang: Language = lang === 'fa' ? 'en' : 'fa';
+          setLang(nextLang);
+          setHistory((prev) => prev.map((entry) => localizePresetState(entry, nextLang)));
+        }}
         onOpenGuidance={() => setIsGuidanceOpen(true)}
         onOpenAboutModal={() => setIsAboutModalOpen(true)}
         onOpenReport={() => setActiveMainTab('report')}

@@ -3,7 +3,7 @@
  */
 import React, { useState } from 'react';
 import { PulloutInputs, PulloutResults, Language } from '../types/nailing';
-import { PRESUMPTIVE_BOND_STRENGTHS } from '../constants/standardsData';
+import { PRESUMPTIVE_BOND_STRENGTHS, localizeSoilDescription } from '../constants/standardsData';
 import { TRANSLATIONS } from '../utils/translations';
 import { HelpCircle, Check, AlertTriangle, BookOpen, Info, X } from 'lucide-react';
 
@@ -127,7 +127,7 @@ export const PulloutSection: React.FC<Props> = ({
               </div>
               {inputs.soilDescriptionKey && (
                 <p className="text-[11px] text-teal-300 font-medium mt-1">
-                  {isFa ? 'خاک انتخاب شده:' : 'Selected:'} {inputs.soilDescriptionKey}
+                  {isFa ? 'خاک انتخاب شده:' : 'Selected:'} {localizeSoilDescription(inputs.soilDescriptionKey, lang)}
                 </p>
               )}
             </div>
