@@ -1,6 +1,10 @@
 /**
- * Windows Desktop & Standalone Single-File Executable (*.exe) Suite Modal
- * Mirrors Tunnel-application zero-internet csc.exe + Desktop PWA + Electron + Portable ZIP pipeline
+ * Windows Standalone Desktop (*.EXE), Web App Edition & Unified Package Modal
+ * Delivers all 3 ready editions:
+ *  1) Real browser-independent Windows Desktop EXE (Electron Portable x64)
+ *     - Streamed via <=14 MB verified chunks (/win-desktop-parts) to bypass 32 MB proxy limits
+ *  2) Web App Edition (Offline Single-File HTML + PWA + Local Web Launcher)
+ *  3) Complete Unified ZIP Archive (WindowsApp + WebApp + Android APK)
  */
 import React, { useState } from 'react';
 import JSZip from 'jszip';
@@ -24,6 +28,7 @@ import {
   Smartphone,
   Loader2,
   AlertCircle,
+  Globe,
 } from 'lucide-react';
 
 interface Props {
@@ -32,10 +37,83 @@ interface Props {
   lang: Language;
 }
 
+const DESKTOP_EXE_FILENAME = 'SoilNailDesignSuite1.0-Desktop-x64.exe';
+const DESKTOP_PARTS_BASE = '/win-desktop-parts';
+
+interface DesktopManifest {
+  filename: string;
+  totalBytes: number;
+  sha256?: string;
+  parts: Array<{ file: string; bytes: number }>;
+}
+
+async function fetchBinarySlice(url: string): Promise<Uint8Array> {
+  const resp = await fetch(url, { cache: 'no-store' });
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status} for ${url}`);
+  }
+  const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    throw new Error(`Unexpected HTML fallback for ${url}`);
+  }
+  return new Uint8Array(await resp.arrayBuffer());
+}
+
+async function fetchStandaloneDesktopExeBytes(
+  onProgress?: (percent: number, loadedMB: string, totalMB: string) => void
+): Promise<Uint8Array> {
+  try {
+    const manifestResp = await fetch(`${DESKTOP_PARTS_BASE}/manifest.json`, { cache: 'no-store' });
+    const ct = (manifestResp.headers.get('content-type') || '').toLowerCase();
+    if (manifestResp.ok && !ct.includes('text/html')) {
+      const manifest = (await manifestResp.json()) as DesktopManifest;
+      if (manifest && Array.isArray(manifest.parts) && manifest.parts.length > 0 && manifest.totalBytes > 1000000) {
+        const merged = new Uint8Array(manifest.totalBytes);
+        const totalMB = (manifest.totalBytes / 1048576).toFixed(1);
+        let offset = 0;
+
+        for (let i = 0; i < manifest.parts.length; i++) {
+          const part = manifest.parts[i];
+          const chunk = await fetchBinarySlice(`${DESKTOP_PARTS_BASE}/${part.file}`);
+          if (offset + chunk.byteLength > manifest.totalBytes) {
+            throw new Error('Desktop EXE chunk overflow');
+          }
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+          if (onProgress) {
+            const pct = Math.min(100, Math.round((offset / manifest.totalBytes) * 100));
+            onProgress(pct, (offset / 1048576).toFixed(1), totalMB);
+          }
+        }
+
+        if (offset !== manifest.totalBytes || merged[0] !== 0x4d || merged[1] !== 0x5a) {
+          throw new Error('Assembled Desktop EXE failed integrity check');
+        }
+        return merged;
+      }
+    }
+  } catch (chunkErr) {
+    console.warn('Chunked desktop EXE fetch failed, trying direct binary fallback:', chunkErr);
+  }
+
+  const fallback = await fetchBinarySlice(`/${DESKTOP_EXE_FILENAME}`);
+  if (fallback.length < 1000000 || fallback[0] !== 0x4d || fallback[1] !== 0x5a) {
+    throw new Error('Invalid Windows PE executable');
+  }
+  if (onProgress) {
+    const mb = (fallback.length / 1048576).toFixed(1);
+    onProgress(100, mb, mb);
+  }
+  return fallback;
+}
+
 export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
-  const [activeTab, setActiveTab] = useState<'native-exe' | 'desktop-pwa' | 'portable-zip'>('native-exe');
+  const [activeTab, setActiveTab] = useState<'desktop-exe' | 'web-app' | 'portable-zip'>('desktop-exe');
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
+  const [downloadingExe, setDownloadingExe] = useState(false);
+  const [exeStatus, setExeStatus] = useState('');
+  const [includeDesktopExeInZip, setIncludeDesktopExeInZip] = useState(true);
   const [includeApkInZip, setIncludeApkInZip] = useState(true);
   const [zipStatus, setZipStatus] = useState('');
   const [zipWarning, setZipWarning] = useState('');
@@ -43,6 +121,45 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
 
   if (!isOpen) return null;
   const isFa = lang === 'fa';
+
+  const handleDownloadDesktopExe = async () => {
+    setDownloadingExe(true);
+    setZipWarning('');
+    setExeStatus(isFa ? 'در حال دریافت نسخه مستقل ویندوز (.EXE)...' : 'Downloading standalone Windows Desktop (.EXE)...');
+    try {
+      const exeBytes = await fetchStandaloneDesktopExeBytes((pct, loadedMB, totalMB) => {
+        setExeStatus(
+          isFa
+            ? `در حال دریافت فایل مستقل ویندوز: ${loadedMB} / ${totalMB} MB (${pct}%)`
+            : `Downloading Windows Desktop (.EXE): ${loadedMB} / ${totalMB} MB (${pct}%)`
+        );
+      });
+      const blob = new Blob([exeBytes as BlobPart], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = DESKTOP_EXE_FILENAME;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setExeStatus(
+        isFa
+          ? `فایل ${DESKTOP_EXE_FILENAME} با موفقیت دانلود شد.`
+          : `${DESKTOP_EXE_FILENAME} downloaded successfully.`
+      );
+    } catch (err) {
+      console.error(err);
+      setExeStatus('');
+      setZipWarning(
+        isFa
+          ? 'خطا در دریافت فایل EXE. در صورت استفاده از مخزن محلی، فایل builtall.bat را اجرا کنید.'
+          : 'Failed to download Desktop EXE. If using local repository files, run builtall.bat.'
+      );
+    } finally {
+      setDownloadingExe(false);
+    }
+  };
 
   const handleDownloadSingleFile = async () => {
     setDownloadingHtml(true);
@@ -75,14 +192,14 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
 
   const handleDownloadPortableZip = async () => {
     setDownloadingZip(true);
-    setZipStatus(isFa ? 'در حال آماده‌سازی فایل‌های ویندوز...' : 'Preparing Windows files...');
+    setZipStatus(isFa ? 'در حال آماده‌سازی فایل‌های وب‌اپ، ویندوز و اندروید...' : 'Preparing Web App, Windows & Android files...');
     setZipWarning('');
 
     try {
       const zip = new JSZip();
 
       const batContent = `@echo off
-title Soil Nail Wall Design Suite v1.0 - Portable Windows Launcher
+title Soil Nail Wall Design Suite v1.0 - Web App Launcher
 cd /d "%~dp0"
 if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" (
     start "" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" --app="file:///%~dp0SoilNail_Design_Suite_Offline.html" --window-size=1440,900
@@ -100,7 +217,7 @@ start "" "SoilNail_Design_Suite_Offline.html"
 `;
 
       const vbsContent = `Set WshShell = CreateObject("WScript.Shell")
-WshShell.Run chr(34) & WshShell.CurrentDirectory & "\\SoilNail_Design_Suite.bat" & Chr(34), 0
+WshShell.Run chr(34) & WshShell.CurrentDirectory & "\\Start_WebApp.bat" & Chr(34), 0
 Set WshShell = Nothing
 `;
 
@@ -115,25 +232,31 @@ Set WshShell = Nothing
 <body><iframe src="SoilNail_Design_Suite_Offline.html"></iframe></body>
 </html>`;
 
-      const readmeFa = `========================================================================
-نرم‌افزار محاسبات و طراحی دیوارهای نیلینگ (Soil Nail Wall Design Suite v1.0)
-مطابق آیین‌نامه AASHTO LRFD (2020) و راهنمای FHWA-NHI-14-007 (GEC-7)
-مجوز انتشار متن‌باز: Apache License 2.0 (Apache-2.0)
+      const readmeTxt = `========================================================================
+Soil Nail Wall Design Suite v1.0 (AASHTO LRFD 2020 & FHWA GEC-7)
+Open-Source License: Apache-2.0
 ========================================================================
-روش اجرا در ویندوز:
-۱- روی فایل Windows\\SoilNail_Design_Suite.vbs یا Windows\\SoilNail_Design_Suite.bat دو بار کلیک کنید تا در پنجره مستقل دسکتاپ بدون نوار مرورگر باز شود.
-۲- یا فایل Windows\\SoilNail_Design_Suite_Offline.html را مستقیماً باز کنید.
-۳- برای ساخت تک‌فایل اجرایی *.exe بومی، اسکریپت build-portable-exe.bat را در مخزن پروژه اجرا نمایید.
+All 3 ready-to-use editions are included in this package:
 
-نصب نسخه اندروید:
-- در صورت وجود فایل Android\\SoilNailDesignSuite1.0-arm64-v8a.apk، آن را به گوشی منتقل و نصب کنید.
-- برای کامپایل آفلاین از کد منبع، از اسکریپت build-apk.bat یا GitHub Actions استفاده کنید.
+1. Standalone Windows Desktop Edition (No Browser Required):
+   Run: WindowsApp\\SoilNailDesignSuite1.0-Desktop-x64.exe
+   - Runs in an isolated native Chromium desktop window (Electron x64).
+   - Works 100% offline with zero dependency on Chrome/Edge.
+   - Saves settings and projects persistently next to the EXE (SoilNailData\\).
+
+2. Web App Edition (Offline Browser / PWA):
+   Open: WebApp\\SoilNail_Design_Suite_Offline.html
+   Or run: WebApp\\Start_WebApp.vbs / WebApp\\Start_WebApp.bat
+
+3. Android Mobile Edition:
+   Install: Android\\SoilNailDesignSuite1.0-arm64-v8a.apk on Android devices.
+========================================================================
 `;
 
-      zip.file('Windows/SoilNail_Design_Suite.bat', batContent);
-      zip.file('Windows/SoilNail_Design_Suite.vbs', vbsContent);
-      zip.file('Windows/SoilNail_Design_Suite_App.hta', htaContent);
-      zip.file('README.txt', readmeFa);
+      zip.file('WebApp/Start_WebApp.bat', batContent, { compression: 'DEFLATE' });
+      zip.file('WebApp/Start_WebApp.vbs', vbsContent, { compression: 'DEFLATE' });
+      zip.file('WebApp/SoilNail_Design_Suite_App.hta', htaContent, { compression: 'DEFLATE' });
+      zip.file('README.txt', readmeTxt, { compression: 'DEFLATE' });
 
       let htmlContent = '';
       try {
@@ -145,59 +268,99 @@ Set WshShell = Nothing
       if (!htmlContent) {
         htmlContent = document.documentElement.outerHTML;
       }
-      zip.file('Windows/SoilNail_Design_Suite_Offline.html', htmlContent);
+      zip.file('WebApp/SoilNail_Design_Suite_Offline.html', htmlContent, { compression: 'DEFLATE' });
 
-      let apkIncluded = false;
-      if (includeApkInZip) {
+      let desktopExeIncluded = false;
+      const warnings: string[] = [];
+
+      if (includeDesktopExeInZip) {
         try {
-          const builtApk = await buildOrFetchAndroidApk(
-            (msg) => setZipStatus(msg),
-            lang
-          );
-          zip.file(`Android/${builtApk.fileName}`, builtApk.blob);
-          apkIncluded = true;
-        } catch (apkErr) {
-          console.warn('Could not embed Android APK into ZIP:', apkErr);
-          zip.file(
-            'Android/APK_INFO.txt',
-            'Real *.APK binary could not be fetched from this private/offline origin during ZIP generation.\n' +
-              'To generate or download the signed ARMv8 APK:\n' +
-              '1. Run build-apk.bat in the project repository root, OR\n' +
-              '2. Download the prebuilt package from https://github.com/saeedjmza/Soil-Nailing/releases\n'
-          );
-          setZipWarning(
+          setZipStatus(
             isFa
-              ? 'پکیج ویندوز ساخته شد، اما فایل APK از آدرس فعلی قابل دریافت نبود (نیازمند آدرس عمومی منتشرشده یا اجرای build-apk.bat).'
-              : 'Windows package built, but APK could not be fetched from this non-public URL (use a published URL or build-apk.bat).'
+              ? 'در حال دریافت فایل اجرایی مستقل ویندوز (WindowsApp\\*.EXE)...'
+              : 'Fetching standalone Windows Desktop (WindowsApp\\*.EXE)...'
+          );
+          const exeBytes = await fetchStandaloneDesktopExeBytes((pct, loadedMB, totalMB) => {
+            setZipStatus(
+              isFa
+                ? `در حال افزودن نسخه مستقل ویندوز (.EXE): ${loadedMB} / ${totalMB} MB (${pct}%)`
+                : `Adding Windows Desktop (.EXE): ${loadedMB} / ${totalMB} MB (${pct}%)`
+            );
+          });
+          zip.file(`WindowsApp/${DESKTOP_EXE_FILENAME}`, exeBytes, { compression: 'STORE' });
+          desktopExeIncluded = true;
+        } catch (exeErr) {
+          console.warn('Could not embed standalone Windows EXE into ZIP:', exeErr);
+          warnings.push(
+            isFa
+              ? 'دریافت نسخه مستقل *.EXE با خطا مواجه شد؛ لطفاً اتصال شبکه را بررسی کرده یا در مخزن پروژه builtall.bat را اجرا کنید.'
+              : 'Could not download standalone *.EXE; check network or run builtall.bat in the project repository.'
           );
         }
       }
 
-      setZipStatus(isFa ? 'در حال فشرده‌سازی پکیج نهایی ZIP...' : 'Compressing final ZIP package...');
+      let apkIncluded = false;
+      if (includeApkInZip) {
+        try {
+          const builtApk = await buildOrFetchAndroidApk((msg) => setZipStatus(msg), lang);
+          const apkBuf = new Uint8Array(await builtApk.blob.arrayBuffer());
+          zip.file(`Android/${builtApk.fileName}`, apkBuf, { compression: 'STORE' });
+          apkIncluded = true;
+        } catch (apkErr) {
+          console.warn('Could not embed Android APK into ZIP:', apkErr);
+          warnings.push(
+            isFa
+              ? 'فایل APK از آدرس فعلی قابل دریافت نبود (از builtall.bat یا build-apk.bat استفاده کنید).'
+              : 'APK could not be fetched from this URL (use builtall.bat or build-apk.bat).'
+          );
+        }
+      }
+
+      if (warnings.length > 0) {
+        setZipWarning(warnings.join(' '));
+      }
+
+      setZipStatus(isFa ? 'در حال بسته‌بندی فایل نهایی ZIP...' : 'Packaging final ZIP archive...');
       const content = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(content);
       const a = document.createElement('a');
       a.href = url;
-      a.download = apkIncluded
-        ? 'SoilNail_Design_Suite_Complete_Package_Win_Android.zip'
-        : 'SoilNail_Design_Suite_Portable_Windows.zip';
+      a.download =
+        desktopExeIncluded && apkIncluded
+          ? 'SoilNailDesignSuite1.0-Complete-Package.zip'
+          : desktopExeIncluded
+          ? 'SoilNailDesignSuite1.0-WinDesktop-And-WebApp.zip'
+          : 'SoilNailDesignSuite1.0-WebApp-Portable.zip';
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
 
-      if (apkIncluded) {
+      if (desktopExeIncluded && apkIncluded) {
         setZipStatus(
           isFa
-            ? 'پکیج کامل شامل نسخه ویندوز و فایل نصبی اندروید (*.APK) با موفقیت دانلود شد.'
-            : 'Complete package containing Windows portable files and Android *.APK downloaded.'
+            ? 'پکیج کامل شامل هر ۳ نسخه (WindowsApp\\*.exe، WebApp و Android\\*.apk) با موفقیت دانلود شد.'
+            : 'Complete package downloaded with all 3 editions (WindowsApp\\*.exe, WebApp & Android\\*.apk).'
+        );
+      } else if (desktopExeIncluded) {
+        setZipStatus(
+          isFa
+            ? 'پکیج شامل نسخه مستقل ویندوز (.EXE) و نسخه وب‌اپ با موفقیت دانلود شد.'
+            : 'Package with Standalone Windows Desktop (.EXE) and Web App downloaded.'
         );
       } else {
-        setZipStatus(isFa ? 'بسته پرتابل ویندوز با موفقیت دانلود شد.' : 'Portable Windows package downloaded.');
+        setZipStatus(
+          isFa ? 'بسته وب‌اپ پرتابل با موفقیت دانلود شد.' : 'Portable Web App package downloaded.'
+        );
       }
     } catch (err) {
       console.error(err);
       setZipStatus('');
+      setZipWarning(
+        isFa
+          ? 'خطا در ساخت پکیج ZIP در مرورگر. لطفاً فایل EXE و وب‌اپ را به‌صورت مستقیم دانلود کنید.'
+          : 'Browser ZIP packaging failed. Please download the Desktop EXE and Web App directly.'
+      );
     } finally {
       setDownloadingZip(false);
     }
@@ -215,15 +378,19 @@ Set WshShell = Nothing
             <AppLogo size="md" className="shrink-0" />
             <div>
               <h3 className="text-sm sm:text-base font-bold text-slate-100 flex flex-wrap items-center gap-2">
-                <span>{isFa ? 'نسخه مستقل ویندوز (*.EXE) و دسکتاپ آفلاین' : 'Windows Desktop & Standalone (*.EXE) Edition'}</span>
+                <span>
+                  {isFa
+                    ? 'نسخه اجرایی مستقل ویندوز (*.EXE) و نسخه وب‌اپ آفلاین'
+                    : 'Standalone Windows Desktop (*.EXE) & Web App Suite'}
+                </span>
                 <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-mono">
-                  Win 7 / 10 / 11
+                  Win 10 / 11 x64
                 </span>
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {isFa
-                  ? 'کامپایل تک‌فایل اجرایی بومی (csc.exe) در ۲ ثانیه بدون اینترنت + نصب دسکتاپ PWA + بسته پرتابل'
-                  : '2-second offline C# single-file .EXE builder + Windows Desktop PWA + Portable Archive'}
+                  ? 'نرم‌افزار مستقل ویندوز بدون نیاز به مرورگر (Electron x64) + نسخه وب‌اپ PWA + بیلدر آماده builtall.bat'
+                  : 'Browser-independent Windows executable (Electron x64) + Web App / PWA + builtall.bat all-in-one packager'}
               </p>
             </div>
           </div>
@@ -242,28 +409,28 @@ Set WshShell = Nothing
         <div className="flex flex-wrap border-b border-slate-800 bg-slate-950/50 px-4 pt-2 gap-1.5 text-xs shrink-0">
           <button
             type="button"
-            onClick={() => setActiveTab('native-exe')}
+            onClick={() => setActiveTab('desktop-exe')}
             className={`px-3.5 py-2 font-bold rounded-t-lg transition flex items-center gap-1.5 border-t-2 whitespace-nowrap cursor-pointer ${
-              activeTab === 'native-exe'
+              activeTab === 'desktop-exe'
                 ? 'bg-slate-900 text-amber-400 border-amber-500'
                 : 'text-slate-400 hover:text-slate-200 border-transparent hover:bg-slate-900/50'
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            <span>{isFa ? 'تک‌فایل بومی SoilNail1.0.exe' : 'Native Single-File .EXE'}</span>
+            <span>{isFa ? 'نسخه مستقل ویندوز (.EXE)' : 'Standalone Desktop (.EXE)'}</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveTab('desktop-pwa')}
+            onClick={() => setActiveTab('web-app')}
             className={`px-3.5 py-2 font-bold rounded-t-lg transition flex items-center gap-1.5 border-t-2 whitespace-nowrap cursor-pointer ${
-              activeTab === 'desktop-pwa'
+              activeTab === 'web-app'
                 ? 'bg-slate-900 text-emerald-400 border-emerald-500'
                 : 'text-slate-400 hover:text-slate-200 border-transparent hover:bg-slate-900/50'
             }`}
           >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>{isFa ? 'نصب فوری دسکتاپ ویندوز (PWA)' : 'Instant Desktop App (PWA)'}</span>
+            <Globe className="w-3.5 h-3.5" />
+            <span>{isFa ? 'نسخه وب‌اپ و PWA' : 'Web App & PWA'}</span>
           </button>
 
           <button
@@ -276,79 +443,122 @@ Set WshShell = Nothing
             }`}
           >
             <FolderArchive className="w-3.5 h-3.5" />
-            <span>{isFa ? 'پکیج کامل ویندوز + APK (.ZIP)' : 'Complete Package + APK (.ZIP)'}</span>
+            <span>{isFa ? 'پکیج کامل (EXE + WebApp + APK)' : 'Complete Package (.ZIP)'}</span>
           </button>
         </div>
 
         {/* Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
-          {activeTab === 'native-exe' && (
+          {activeTab === 'desktop-exe' && (
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-slate-950 border border-amber-500/40 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span>
                       {isFa
-                        ? 'روش ۱: ساخت تک‌فایل اجرایی مستقل بدون نیاز به اینترنت (کمتر از ۲ ثانیه)'
-                        : 'Method 1: Instant Single-File Native Windows .EXE (100% Offline)'}
+                        ? 'اپلیکیشن واقعی ویندوز (مستقل از مرورگر / بدون Edge و Chrome)'
+                        : 'True Browser-Independent Windows Desktop Executable (.EXE)'}
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono border border-amber-500/30">
-                    Zero Internet
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono border border-amber-500/30 shrink-0">
+                    ~76 MB Portable
                   </span>
                 </div>
                 <p className="text-slate-300 leading-relaxed text-xs">
                   {isFa
-                    ? 'مشابه معماری پیشرفته سامانه تونل، فایل‌های پروژه توسط اسکریپت فشرده‌سازی اختصاصی (pack-assets.cjs) در هسته یک لانچر بومی C# جاسازی شده و با کامپایلر داخلی ویندوز (csc.exe) مستقیماً به تک‌فایل اجرایی release\\SoilNailDesignSuite1.0.exe تبدیل می‌شوند!'
-                    : 'All web assets are embedded inside a native C# loopback server binary compiled offline in 2 seconds using Windows built-in .NET csc.exe into a single release\\SoilNailDesignSuite1.0.exe file.'}
+                    ? 'این فایل اجرایی با موتور اختصاصی Electron x64 بسته‌بندی شده و در پنجره مستقل دسکتاپ ویندوز اجرا می‌شود. هیچ نیازی به مرورگر خارجی (Chrome/Edge)، نصب پیش‌نیاز یا اینترنت ندارد و تمام پروژه‌ها را در پوشه SoilNailData در کنار فایل ذخیره می‌کند.'
+                    : 'Packaged as a standalone Electron x64 Portable Windows application with an embedded Chromium engine and internal persistent storage (SoilNailData/). Opens in its own native desktop window with zero reliance on external browsers or internet.'}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] bg-slate-900/80 p-3 rounded-lg border border-slate-800">
                   <div className="flex items-center gap-2 text-emerald-300">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{isFa ? 'بدون نیاز به دسترسی Administrator' : 'No Administrator permissions needed'}</span>
+                    <span>{isFa ? 'اجرای کاملاً مستقل بدون مرورگر خارجی' : 'Zero dependency on Chrome / Edge'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-emerald-300">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{isFa ? 'بدون وابستگی به پوشه بیرونی dist' : 'Self-contained embedded assets'}</span>
+                    <span>{isFa ? 'پرتابل واقعی (بدون نیاز به نصب یا ادمین)' : 'True Portable (no install / no admin)'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sky-300">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{isFa ? 'دارای آیکون اختصاصی build\\icon.ico' : 'Custom embedded application icon'}</span>
+                    <span>{isFa ? 'منوی بومی فایل / چاپ PDF / باز کردن SNDA' : 'Native Menu bar, PDF Print & *.SNDA'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sky-300">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{isFa ? 'پشتیبانی کامل از ذخیره *.SNDA و PDF' : 'Full *.SNDA & PDF support'}</span>
+                    <span>{isFa ? 'ذخیره پایدار پروژه روی دیسک (SoilNailData)' : 'Persistent local disk storage'}</span>
                   </div>
                 </div>
 
-                <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-[11px] space-y-1" dir="ltr">
-                  <div className="text-slate-400"># Step 1: Run 1-click Windows builder (Offline Native .EXE or Electron):</div>
-                  <div className="text-amber-300 font-bold select-all">build-portable-exe.bat</div>
-                  <div className="text-slate-400 pt-1"># Or launch instantly offline in App Window mode without compiling:</div>
-                  <div className="text-emerald-300 font-bold select-all">start-offline-app.bat</div>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleDownloadDesktopExe}
+                    disabled={downloadingExe}
+                    className="flex-1 min-w-[220px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-md transition disabled:opacity-60 cursor-pointer"
+                  >
+                    {downloadingExe ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                    <span>
+                      {isFa
+                        ? 'دانلود نسخه مستقل ویندوز (.EXE)'
+                        : 'Download Standalone Desktop (.EXE)'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadSingleFile}
+                    disabled={downloadingHtml}
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700 transition disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileCode className="w-4 h-4 text-emerald-400" />
+                    <span>{isFa ? 'دانلود نسخه وب‌اپ (.HTML)' : 'Download Web App (.HTML)'}</span>
+                  </button>
                 </div>
+
+                {exeStatus && (
+                  <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-[11px] flex items-center gap-2">
+                    {downloadingExe ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    )}
+                    <span>{exeStatus}</span>
+                  </div>
+                )}
+
+                {zipWarning && (
+                  <div className="p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-200 text-[11px] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{zipWarning}</span>
+                  </div>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-bold text-slate-200 flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-cyan-400" />
-                    <span>{isFa ? 'بسته‌بندی Electron و بیلد خودکار GitHub Actions' : 'Electron Builder & GitHub Actions CI'}</span>
+                    <span>
+                      {isFa
+                        ? 'دسترسی سریع به هر ۳ نسخه آماده بدون نیاز به دانلود اضافه (builtall.bat)'
+                        : 'Assemble All 3 Ready Editions Without Extra Downloads (builtall.bat)'}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">electron-builder.json</span>
+                  <span className="text-[10px] font-mono text-slate-400">builtall.bat</span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  {isFa
-                    ? 'علاوه بر کامپایلر سریع بومی، ورک‌فلو ابری .github/workflows/build-all.yml و تنظیمات electron-builder.json برای ساخت نصاب‌های x64 و x86 نیز در پروژه مهیا شده است.'
-                    : 'Includes electron/main.cjs, electron-builder.json, and .github/workflows/build-all.yml for automated Windows cloud builds.'}
-                </p>
+                <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-[11px] space-y-1" dir="ltr">
+                  <div className="text-slate-400"># Assembles WindowsApp/*.exe, WebApp/ &amp; Android/*.apk into Complete-Package.zip:</div>
+                  <div className="text-amber-300 font-bold select-all">builtall.bat</div>
+                  <div className="text-slate-400 pt-1">
+                    # Outputs in release\: WindowsApp\, WebApp\, Android\ &amp; SoilNailDesignSuite1.0-Complete-Package.zip
+                  </div>
+                </div>
               </div>
             </div>
           )}
 
-          {activeTab === 'desktop-pwa' && (
+          {activeTab === 'web-app' && (
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-slate-950 border border-emerald-500/40 space-y-3">
                 <div className="flex items-center justify-between gap-3">
@@ -356,8 +566,8 @@ Set WshShell = Nothing
                     <Monitor className="w-4 h-4 shrink-0" />
                     <span>
                       {isFa
-                        ? 'نصب مستقیم روی دسکتاپ ویندوز ۱۰ و ۱۱ (بدون دانلود اضافه)'
-                        : 'Direct Windows 10/11 Desktop App Installation'}
+                        ? 'نسخه وب‌اپ آفلاین و نصب دسکتاپ مرورگر (PWA)'
+                        : 'Web App Edition: Offline Single-File HTML & Desktop PWA'}
                     </span>
                   </div>
                   {isInstallable && !isInstalled && (
@@ -367,32 +577,43 @@ Set WshShell = Nothing
                       className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>{isFa ? 'نصب روی دسکتاپ' : 'Install Now'}</span>
+                      <span>{isFa ? 'نصب PWA' : 'Install PWA'}</span>
                     </button>
                   )}
                 </div>
 
                 <p className="text-slate-300 text-xs leading-relaxed">
                   {isFa
-                    ? 'مرورگرهای Microsoft Edge و Google Chrome این سامانه را به عنوان یک نرم‌افزار رسمی دسکتاپ ویندوز شناسایی می‌کنند و آن را با آیکون اختصاصی در Desktop و منوی Start نصب می‌نمایند:'
-                    : 'Edge and Chrome convert this PWA into a registered Windows Desktop program with Start Menu & Taskbar shortcuts:'}
+                    ? 'نسخه وب‌اپ برای اجرا داخل مرورگر (Chrome، Edge، Firefox) یا نصب به عنوان PWA سبک (~2.1 مگابایت) طراحی شده است و تمام قابلیت‌های محاسباتی و خروجی PDF را کاملاً آفلاین در مرورگر اجرا می‌کند.'
+                    : 'The lightweight (~2.1 MB) Web App runs in any modern browser or installs as a Desktop PWA with full offline calculation and PDF reporting capabilities.'}
                 </p>
+
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleDownloadSingleFile}
+                    disabled={downloadingHtml}
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md transition disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileCode className="w-4 h-4" />
+                    <span>
+                      {downloadingHtml
+                        ? isFa ? 'در حال ذخیره...' : 'Saving...'
+                        : isFa ? 'دانلود تک‌فایل وب‌اپ آفلاین (.HTML)' : 'Download Offline Web App (.HTML)'}
+                    </span>
+                  </button>
+                </div>
 
                 <ol className="list-decimal list-inside space-y-1.5 text-[11px] text-slate-300 bg-slate-900/70 p-3 rounded-lg border border-slate-800">
                   <li>
                     {isFa
-                      ? 'روی دکمه «نصب روی دسکتاپ» در بالای همین نوار ابزار یا آیکون نصب در نوار آدرس مرورگر کلیک کنید.'
-                      : 'Click the Install icon in the browser address bar or the Install button in the toolbar.'}
+                      ? 'فایل SoilNail_Design_Suite_Offline.html را دانلود و با دو بار کلیک در مرورگر باز کنید.'
+                      : 'Download SoilNail_Design_Suite_Offline.html and open it directly in any browser.'}
                   </li>
                   <li>
                     {isFa
-                      ? 'گزینه «Create Desktop Shortcut» و «Pin to Taskbar» را تایید کنید.'
-                      : 'Approve Desktop Shortcut and Pin to Taskbar.'}
-                  </li>
-                  <li>
-                    {isFa
-                      ? 'نرم‌افزار بدون نیاز به اینترنت و با پنجره استاندارد ویندوز باز خواهد شد.'
-                      : 'Launches 100% offline inside a dedicated native Windows frame.'}
+                      ? 'یا در پوشه خروجی release\\WebApp فایل Start_WebApp.bat را اجرا کنید.'
+                      : 'Or run release\\WebApp\\Start_WebApp.bat produced by builtall.bat.'}
                   </li>
                 </ol>
               </div>
@@ -406,30 +627,49 @@ Set WshShell = Nothing
                   <ShieldCheck className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
                   <div>
                     <h4 className="font-bold text-sm text-slate-100">
-                      {isFa ? 'دانلود بسته کامل ویندوز و اندروید (.ZIP)' : 'Complete Windows + Android Package (.ZIP)'}
+                      {isFa
+                        ? 'دانلود پکیج یکپارچه (دسکتاپ مستقل ویندوز + وب‌اپ + اندروید APK)'
+                        : 'Download Unified Package (Standalone Desktop EXE + Web App + APK)'}
                     </h4>
                     <p className="text-slate-300 mt-1 text-xs leading-relaxed">
                       {isFa
-                        ? 'شامل فایل‌های اجرای مستقل ویندوز (.bat، .vbs، .hta و HTML تک‌فایل) به همراه فایل نصبی اندروید (*.APK) در یک پکیج ZIP یکپارچه.'
-                        : 'Bundles standalone Windows launchers (.bat, .vbs, .hta, offline HTML) together with the Android *.APK installer inside a single ZIP package.'}
+                        ? 'هر دو نسخه دسکتاپ مستقل ویندوز (WindowsApp\\SoilNailDesignSuite1.0-Desktop-x64.exe بدون نیاز به مرورگر) و نسخه وب‌اپ (WebApp\\*.html + لانچرها) به همراه نسخه اندروید (Android\\*.apk) در یک فایل ZIP بسته‌بندی می‌شوند.'
+                        : 'Bundles BOTH the browser-independent Windows Desktop executable (WindowsApp\\SoilNailDesignSuite1.0-Desktop-x64.exe) and the Web App edition (WebApp\\*.html + launchers), alongside the Android *.APK in one archive.'}
                     </p>
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-900/90 border border-emerald-500/30 text-xs text-slate-200 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={includeApkInZip}
-                    onChange={(e) => setIncludeApkInZip(e.target.checked)}
-                    className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
-                  />
-                  <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="font-semibold">
-                    {isFa
-                      ? 'قرار دادن فایل نصبی اندروید (Android *.APK) داخل پکیج ZIP'
-                      : 'Include Android *.APK installer inside the ZIP package'}
-                  </span>
-                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-900/90 border border-amber-500/30 text-xs text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeDesktopExeInZip}
+                      onChange={(e) => setIncludeDesktopExeInZip(e.target.checked)}
+                      className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
+                    />
+                    <Cpu className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="font-semibold">
+                      {isFa
+                        ? 'قرار دادن نسخه مستقل ویندوز بدون مرورگر (Desktop x64 .EXE - حدود 76 MB)'
+                        : 'Include Browser-Independent Windows Desktop (Desktop x64 .EXE ~76 MB)'}
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-900/90 border border-emerald-500/30 text-xs text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeApkInZip}
+                      onChange={(e) => setIncludeApkInZip(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                    />
+                    <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="font-semibold">
+                      {isFa
+                        ? 'قرار دادن فایل نصبی اندروید (Android *.APK - حدود 7 MB)'
+                        : 'Include Android *.APK installer (~7 MB)'}
+                    </span>
+                  </label>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <button
@@ -446,23 +686,19 @@ Set WshShell = Nothing
                     <span>
                       {downloadingZip
                         ? isFa ? 'در حال ساخت پکیج ZIP...' : 'Building Package ZIP...'
-                        : includeApkInZip
-                        ? isFa ? 'دانلود پکیج کامل (ویندوز + APK)' : 'Download Full Package (Win + APK)'
-                        : isFa ? 'دانلود بسته پرتابل ویندوز (.ZIP)' : 'Download Windows Package (.ZIP)'}
+                        : isFa ? 'دانلود پکیج کامل (.ZIP)' : 'Download Unified Package (.ZIP)'}
                     </span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={handleDownloadSingleFile}
-                    disabled={downloadingHtml}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700 transition disabled:opacity-50 cursor-pointer"
+                    onClick={handleDownloadDesktopExe}
+                    disabled={downloadingExe}
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold border border-amber-500/40 transition disabled:opacity-50 cursor-pointer"
                   >
-                    <FileCode className="w-4 h-4 text-cyan-400" />
+                    {downloadingExe ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                     <span>
-                      {downloadingHtml
-                        ? isFa ? 'در حال ذخیره...' : 'Saving...'
-                        : isFa ? 'دانلود تک‌فایل آفلاین (.HTML)' : 'Download Offline (.HTML)'}
+                      {isFa ? 'دانلود مستقیم فایل مستقل (.EXE)' : 'Direct Desktop (.EXE)'}
                     </span>
                   </button>
                 </div>

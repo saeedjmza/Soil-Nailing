@@ -34,8 +34,11 @@ function pack() {
     const relPath = path.relative(DIST_DIR, fullPath).replace(/\\/g, '/');
     return (
       !relPath.startsWith('assets/aistudio/') &&
+      !relPath.startsWith('win-desktop-parts/') &&
       !relPath.endsWith('.map') &&
       !relPath.endsWith('.apk') &&
+      !relPath.endsWith('.exe') &&
+      !relPath.endsWith('.zip') &&
       relPath !== 'SoilNail_Design_Suite_Offline.html'
     );
   });

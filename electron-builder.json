@@ -1,14 +1,21 @@
 {
   "appId": "com.geomechanics.soilnail",
   "productName": "SoilNailDesignSuite",
-  "copyright": "Copyright © 2026 Engineering Software Development",
+  "copyright": "Copyright © 2026 Saeed Jamshidi Zadeh (Apache-2.0)",
   "directories": {
-    "output": "release",
+    "output": "release/WindowsApp",
     "buildResources": "build"
   },
   "files": [
     "dist/**/*",
+    "!dist/**/*.apk",
+    "!dist/**/*.exe",
+    "!dist/**/*.zip",
+    "!dist/SoilNail_Design_Suite_Offline.html",
+    "!dist/assets/aistudio/**/*",
+    "!dist/win-desktop-parts/**/*",
     "electron/**/*",
+    "build/icon.ico",
     "package.json"
   ],
   "win": {
@@ -16,26 +23,13 @@
     "executableName": "SoilNailDesignSuite",
     "target": [
       {
-        "target": "nsis",
-        "arch": ["x64"]
-      },
-      {
         "target": "portable",
         "arch": ["x64"]
       }
     ],
-    "artifactName": "SoilNailDesignSuite-${arch}.${ext}"
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true,
-    "shortcutName": "Soil Nail Design Suite",
-    "installerIcon": "build/icon.ico",
-    "uninstallerIcon": "build/icon.ico"
+    "artifactName": "SoilNailDesignSuite1.0-Desktop-${arch}.${ext}"
   },
   "portable": {
-    "artifactName": "SoilNailDesignSuite-Portable-${arch}.exe"
+    "artifactName": "SoilNailDesignSuite1.0-Desktop-${arch}.exe"
   }
 }
