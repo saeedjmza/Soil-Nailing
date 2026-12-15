@@ -46,16 +46,25 @@ The application implements the **internal LRFD strength-limit-state component ch
 
 ---
 
-## Screenshots
+## Screenshots (English Interface — v1.0)
 
-> **Requires confirmation:** Curated release screenshots of v1.0 are not yet finalized in the repository. Add verified screenshots under `docs/images/` before publishing the final release.
+### 1. Project Information & Booklet Header (`1. Project Info`)
+![Project Information and Booklet Metadata](docs/images/00-project-info.png)
 
-| View | Screenshot Placeholder |
-| --- | --- |
-| Main Workspace & System Specifications (EN / FA) | `[Screenshot Placeholder: docs/images/01-system-specs-and-dashboard.png]` |
-| Internal Calculation Modules (Tendon, Pullout, Facing, Corrosion) | `[Screenshot Placeholder: docs/images/02-calculation-modules.png]` |
-| Interactive CAD Cross-Sections (`InteractiveCrossSectionSvg`) | `[Screenshot Placeholder: docs/images/03-cad-cross-sections.png]` |
-| Printable Bilingual Calculation Booklet (`ReportModal`) | `[Screenshot Placeholder: docs/images/04-calculation-booklet-pdf.png]` |
+### 2. Nailing System Specifications & Preliminary Sizing (`2. Nailing System`)
+![Nailing System Specifications and FHWA GEC-7 Preliminary Sizing](docs/images/01-system-specs-and-dashboard.png)
+
+### 3. LRFD Internal & Structural Design Modules (`3. Design`)
+![LRFD Internal Design Modules — Tendon, Pullout, Plate, Facings, Corrosion](docs/images/02-calculation-modules.png)
+
+### 4. Interactive Parametric CAD Cross-Sections (`4. Drawing`)
+![Interactive CAD Nail Head and Borehole Encapsulation Cross-Sections](docs/images/03-cad-cross-sections.png)
+
+### 5. Engineering Supervision Dashboard & Calculation Booklet PDF (`5. Report`)
+![Executive Supervision Dashboard and Bilingual Calculation Booklet PDF](docs/images/04-calculation-booklet-pdf.png)
+
+### 6. Integrated Help — Step-by-Step Guide, Theory, References & Glossary (`Help`)
+![Integrated Help Modal with Step-by-Step Guide, Standards References, and Glossary](docs/images/05-help-guide-and-references.png)
 
 ---
 
@@ -102,11 +111,11 @@ Detailed instructions and troubleshooting are available in [docs/en/installation
 
 ## Basic Usage Instructions
 
-1. **Project Identification (`Project` tab):** Enter project name, document number, client, consultant, designer, checker, date, and design notes, or load one of the built-in presets (`SAMPLE_PROJECT_FROM_PDF` or `DEEP_EXCAVATION_PRESET`).
-2. **System Specifications (`System` tab):** Define excavation height ($H$), wall batter ($\alpha$), backslope ($\beta$), nail inclination ($\theta$), total nail length ($L$), surcharge ($q_s$), soil unit weight ($\gamma$), cohesion ($c'$), friction angle ($\phi'$), grid spacing ($S_h, S_v$), and service life (`temporary` vs. `permanent`). Review the preliminary $K_a$ and FHWA $T_{\max}$ sizing estimate and optionally apply estimated $T_{\max}$ / $L_p$ to the calculation tabs.
-3. **Run Design Checks (`Calculations` tab):** Step through Modules **1–5** (Tendon, Pullout, Bearing Plate, Facing Flexure/Punching/Headed Studs, and Corrosion Protection) or switch to **All Sections** view. Watch the live top **Design Summary Card** (`OK` / `NG` and CDR/DCR indicators).
-4. **Inspect CAD Diagrams (`CAD Drawing` / Module 6):** Toggle between Nail Head Assembly and Borehole Encapsulation cross-sections, $45^\circ$ punching shear cone, and dimension overlays.
-5. **Save & Export (`Report` tab & File Menu):** Save scenarios locally or export `.snda` project files via **Project Manager** (`Ctrl+S` / `Ctrl+O`), and open **Calculation Booklet** to print or download a multi-page A4 PDF.
+1. **Project Identification (`1. Project Info` tab):** Enter project name, document number, client, consultant, designer, checker, date, and design notes, or load one of the built-in presets (`SAMPLE_PROJECT_FROM_PDF` or `DEEP_EXCAVATION_PRESET`).
+2. **System Specifications (`2. Nailing System` tab):** Define excavation height ($H$), wall batter ($\alpha$), backslope ($\beta$), nail inclination ($\theta$), total nail length ($L$), surcharge ($q_s$), soil unit weight ($\gamma$), cohesion ($c'$), friction angle ($\phi'$), grid spacing ($S_h, S_v$), and service life (`temporary` vs. `permanent`). Review the preliminary $K_a$ and FHWA $T_{\max}$ sizing estimate and optionally apply estimated $T_{\max}$ / $L_p$ to the calculation tabs.
+3. **Run Design Checks (`3. Design` tab):** Step through Modules **1–5** (Tendon, Pullout, Bearing Plate, Facing Flexure/Punching/Headed Studs, and Corrosion Protection) or switch to **All Sections** view. Watch the live top **Design Summary Card** (`OK` / `NG` and CDR/DCR indicators).
+4. **Inspect CAD Diagrams (`4. Drawing` tab):** Toggle between Nail Head Assembly and Borehole Encapsulation cross-sections, $45^\circ$ punching shear cone, and dimension overlays.
+5. **Save, Help & Export (`5. Report` tab, `File` & `Help` menus):** Save scenarios locally or export `.snda` project files via **Project Manager** (`Ctrl+S` / `Ctrl+O`), access the **Step-by-Step Guide** and **Theory, References & Glossary** from the **Help** menu, and open **5. Report** to print or download a multi-page A4 PDF.
 
 See [docs/en/user-guide.md](./docs/en/user-guide.md) for full workflow documentation.
 
@@ -166,7 +175,7 @@ Planned non-binding development items (subject to community and engineering revi
 2. Add an automated unit test suite (e.g., Vitest) covering all functions in `src/utils/calculations.ts` and `src/utils/sndaFile.ts`.
 3. Add concrete breakout resistance check for headed studs (`AASHTO 11.12.6.2.3`).
 4. Explore groundwater table, seismic pseudo-static ($k_h$) load increments, and multi-row nail profile modeling.
-5. Add curated application screenshots and clean up unused template packages in `package.json`.
+5. Clean up unused template packages in `package.json`.
 
 ---
 

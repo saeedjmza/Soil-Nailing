@@ -1,7 +1,7 @@
 /**
  * Comprehensive Engineering Guidance Modal for AASHTO LRFD (2020) & FHWA-NHI-14-007
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Language } from '../types/nailing';
 import { TRANSLATIONS } from '../utils/translations';
 import {
@@ -11,25 +11,45 @@ import {
 } from 'lucide-react';
 import { PRESUMPTIVE_BOND_STRENGTHS } from '../constants/standardsData';
 import { DeveloperProfileSection } from './DeveloperProfileSection';
+import { StepByStepGuide } from './StepByStepGuide';
+import { TechnicalReferencesAndGlossary } from './TechnicalReferencesAndGlossary';
+
+export type GuidanceTabId =
+  | 'overview'
+  | 'step-guide'
+  | 'theory-refs'
+  | 'factors'
+  | 'bond'
+  | 'facing'
+  | 'corrosion'
+  | 'about';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   lang: Language;
+  initialTab?: GuidanceTabId;
+  openSeq?: number;
 }
 
-export const GuidanceModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'factors' | 'bond' | 'facing' | 'corrosion' | 'about'>('overview');
+export const GuidanceModal: React.FC<Props> = ({ isOpen, onClose, lang, initialTab = 'overview', openSeq = 0 }) => {
+  const [activeTab, setActiveTab] = useState<GuidanceTabId>(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab, openSeq]);
 
   if (!isOpen) return null;
   const isFa = lang === 'fa';
   const t = TRANSLATIONS[lang];
 
   return (
-    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-4">
+    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[120] p-3 sm:p-4">
       <div
         dir={isFa ? 'rtl' : 'ltr'}
-        className={`bg-slate-900 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-700 text-slate-100 ${
+        className={`bg-slate-900 rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-700 text-slate-100 ${
           isFa ? 'text-right' : 'text-left'
         }`}
       >
@@ -59,19 +79,21 @@ export const GuidanceModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-6 bg-slate-950/50 border-b border-slate-800 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
+        <div className="px-6 bg-slate-950/50 border-b border-slate-800 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold shrink-0">
           {[
             { id: 'overview', label: isFa ? 'معرفی و اصول LRFD' : 'Overview & LRFD' },
+            { id: 'step-guide', label: isFa ? 'راهنمای گام‌به‌گام' : 'Step-by-Step Guide' },
+            { id: 'theory-refs', label: isFa ? 'مبانی، مراجع و واژه‌نامه' : 'Theory, Refs & Glossary' },
             { id: 'factors', label: isFa ? 'ضرایب بار و مقاومت' : 'Load & Resistance Factors' },
-            { id: 'bond', label: isFa ? 'مقاومت پیوستگی دوغاب (qu)' : 'Bond Strength (qu)' },
-            { id: 'facing', label: isFa ? 'طراحی پوشش و پلیت' : 'Facing & Plate Design' },
-            { id: 'corrosion', label: isFa ? 'سیستم حفاظت خوردگی' : 'Corrosion Protection' },
-            { id: 'about', label: isFa ? 'درباره نرم‌افزار و توسعه‌دهندگان' : 'About & Developers' },
+            { id: 'bond', label: isFa ? 'مقاومت پیوستگی (qu)' : 'Bond Strength (qu)' },
+            { id: 'facing', label: isFa ? 'طراحی پوشش و پلیت' : 'Facing & Plate' },
+            { id: 'corrosion', label: isFa ? 'حفاظت خوردگی' : 'Corrosion Protection' },
+            { id: 'about', label: isFa ? 'درباره نرم‌افزار' : 'About' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as GuidanceTabId)}
               className={`py-3 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === tab.id
                   ? 'border-sky-400 text-sky-300 font-bold'
@@ -85,6 +107,12 @@ export const GuidanceModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
 
         {/* Modal Body Content */}
         <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-300 leading-relaxed">
+          {/* STEP-BY-STEP GUIDE */}
+          {activeTab === 'step-guide' && <StepByStepGuide lang={lang} />}
+
+          {/* THEORY, REFERENCES & BILINGUAL GLOSSARY */}
+          {activeTab === 'theory-refs' && <TechnicalReferencesAndGlossary lang={lang} />}
+
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-4">

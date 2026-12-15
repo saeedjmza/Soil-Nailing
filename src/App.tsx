@@ -29,9 +29,7 @@ import { FacingSection } from './components/FacingSection';
 import { CorrosionSection } from './components/CorrosionSection';
 import { InteractiveCrossSectionSvg } from './components/InteractiveCrossSectionSvg';
 import { ProjectManagerModal } from './components/ProjectManagerModal';
-import { TechnicalReferencesAndGlossary } from './components/TechnicalReferencesAndGlossary';
-import { StepByStepGuide } from './components/StepByStepGuide';
-import { GuidanceModal } from './components/GuidanceModal';
+import { GuidanceModal, GuidanceTabId } from './components/GuidanceModal';
 import { ReportModal } from './components/ReportModal';
 import { ProjectInfoCard } from './components/ProjectInfoCard';
 import { WindowsExeModal } from './components/WindowsExeModal';
@@ -49,8 +47,6 @@ import {
   FileCheck,
   CheckCircle,
   AlertTriangle,
-  Sparkles,
-  BookOpen,
   Layers,
   FileText,
   Building2,
@@ -137,9 +133,17 @@ export default function App() {
   // Modals
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
   const [isGuidanceOpen, setIsGuidanceOpen] = useState(false);
+  const [guidanceTab, setGuidanceTab] = useState<GuidanceTabId>('overview');
+  const [guidanceOpenSeq, setGuidanceOpenSeq] = useState(0);
   const [isWindowsModalOpen, setIsWindowsModalOpen] = useState(false);
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
+
+  const openGuidanceModal = useCallback((tab: GuidanceTabId = 'overview') => {
+    setGuidanceTab(tab);
+    setGuidanceOpenSeq((s) => s + 1);
+    setIsGuidanceOpen(true);
+  }, []);
 
   const results = useMemo(() => calculateAll(state), [state]);
   const isFa = lang === 'fa';
@@ -282,9 +286,9 @@ export default function App() {
 
     const onOpenReport = () => setActiveMainTab('report');
     const onNavCalc = () => setActiveMainTab('calc');
-    const onNavGuide = () => setActiveMainTab('guide');
+    const onNavGuide = () => openGuidanceModal('step-guide');
     const onNavCad = () => setActiveMainTab('cad');
-    const onNavRefs = () => setActiveMainTab('refs');
+    const onNavRefs = () => openGuidanceModal('theory-refs');
     const onNewProject = () => updateStateWithHistory(getSampleProject(lang));
     const onOpenProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-open'));
     const onSaveProject = () => window.dispatchEvent(new CustomEvent('snda:trigger-save'));
@@ -310,7 +314,7 @@ export default function App() {
       window.removeEventListener('snda:open-project', onOpenProject);
       window.removeEventListener('snda:save-project', onSaveProject);
     };
-  }, [handleUndo, handleRedo, handleToggleFullscreen, updateStateWithHistory, lang]);
+  }, [handleUndo, handleRedo, handleToggleFullscreen, updateStateWithHistory, openGuidanceModal, lang]);
 
   const handleNewProject = () => {
     updateStateWithHistory(getSampleProject(lang));
@@ -389,7 +393,7 @@ export default function App() {
           setLang(nextLang);
           setHistory((prev) => prev.map((entry) => localizePresetState(entry, nextLang)));
         }}
-        onOpenGuidance={() => setIsGuidanceOpen(true)}
+        onOpenGuidance={openGuidanceModal}
         onOpenAboutModal={() => setIsAboutModalOpen(true)}
         onOpenReport={() => setActiveMainTab('report')}
         onPrint={() => {
@@ -744,13 +748,7 @@ export default function App() {
           </div>
         )}
 
-        {/* TOP-LEVEL TAB 4: STEP-BY-STEP PARAMETER SELECTION GUIDE */}
-        {activeMainTab === 'guide' && <StepByStepGuide lang={lang} />}
-
-        {/* TOP-LEVEL TAB 5: THEORY, REFERENCES & BILINGUAL GLOSSARY */}
-        {activeMainTab === 'refs' && <TechnicalReferencesAndGlossary lang={lang} />}
-
-        {/* TOP-LEVEL TAB 6: CAD CROSS-SECTIONS */}
+        {/* TOP-LEVEL TAB 4: CAD CROSS-SECTIONS */}
         {activeMainTab === 'cad' && <InteractiveCrossSectionSvg state={state} results={results} lang={lang} />}
 
         {/* TOP-LEVEL TAB 7: HYPERLINKED ENGINEERING DASHBOARD & INLINE CALCULATION BOOKLET */}
@@ -845,15 +843,13 @@ export default function App() {
         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1 pt-1 pb-safe shadow-2xl print:hidden"
         aria-label={isFa ? 'منوی پایین موبایل' : 'Mobile Navigation'}
       >
-        <div className="grid grid-cols-7 gap-0.5">
+        <div className="grid grid-cols-5 gap-0.5">
           {[
             { id: 'project' as MainTabId, icon: Building2, label: isFa ? 'پروژه' : 'Project' },
             { id: 'system' as MainTabId, icon: Compass, label: isFa ? 'سیستم' : 'System' },
-            { id: 'calc' as MainTabId, icon: Sliders, label: isFa ? 'محاسبات' : 'Calc' },
-            { id: 'guide' as MainTabId, icon: Sparkles, label: isFa ? 'راهنما' : 'Guide' },
-            { id: 'refs' as MainTabId, icon: BookOpen, label: isFa ? 'مراجع' : 'Refs' },
-            { id: 'cad' as MainTabId, icon: Layers, label: 'CAD' },
-            { id: 'report' as MainTabId, icon: FileText, label: isFa ? 'PDF' : 'PDF' },
+            { id: 'calc' as MainTabId, icon: Sliders, label: isFa ? 'طراحی' : 'Design' },
+            { id: 'cad' as MainTabId, icon: Layers, label: isFa ? 'نقشه' : 'Drawing' },
+            { id: 'report' as MainTabId, icon: FileText, label: isFa ? 'گزارش' : 'Report' },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeMainTab === tab.id;
@@ -930,7 +926,13 @@ export default function App() {
         lang={lang}
       />
 
-      <GuidanceModal isOpen={isGuidanceOpen} onClose={() => setIsGuidanceOpen(false)} lang={lang} />
+      <GuidanceModal
+        isOpen={isGuidanceOpen}
+        onClose={() => setIsGuidanceOpen(false)}
+        lang={lang}
+        initialTab={guidanceTab}
+        openSeq={guidanceOpenSeq}
+      />
 
       <WindowsExeModal isOpen={isWindowsModalOpen} onClose={() => setIsWindowsModalOpen(false)} lang={lang} />
 
