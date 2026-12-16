@@ -1,4 +1,4 @@
-name: Build Windows EXE and Android ARMv8 APK
+name: Build Windows EXE, WebApp, and Android ARMv8 APK
 
 on:
   push:
@@ -10,31 +10,58 @@ on:
 
 jobs:
   build-windows:
-    name: Build Windows Standalone EXE
+    name: Build Windows Standalone EXE & WebApp
     runs-on: windows-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22'
 
       - name: Install Dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
-
-      - name: Build Web Application
-        run: npm run build
-
-      - name: Pack Embedded Asset Bundle
-        run: node scripts/pack-assets.cjs
-
-      - name: Compile Native Standalone EXE
+        shell: pwsh
         run: |
-          mkdir build -ErrorAction SilentlyContinue
-          mkdir release -ErrorAction SilentlyContinue
+          if (Test-Path "package-lock.json") { Remove-Item "package-lock.json" -Force }
+          npm install --include=optional --no-audit --no-fund --legacy-peer-deps
+
+      - name: Build Web & Offline Single-File Editions
+        shell: pwsh
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx vite build --config vite.singlefile.config.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path release\WebApp | Out-Null
+          if (Test-Path "dist-singlefile\index.html") {
+            Copy-Item "dist-singlefile\index.html" "release\WebApp\SoilNail_Design_Suite_Offline.html" -Force
+            Remove-Item "dist-singlefile" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          node scripts/pack-assets.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Browser-Independent Windows Desktop EXE (Electron Portable x64)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build, release\WindowsApp | Out-Null
+          if (-not (Test-Path "build\icon.ico") -and (Test-Path "public\favicon.ico")) {
+            Copy-Item "public\favicon.ico" "build\icon.ico" -Force
+          }
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx electron-builder --win portable --x64 --config electron-builder.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $desktopExe = "release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe"
+          if (-not (Test-Path $desktopExe) -or (Get-Item $desktopExe).Length -lt 50000000) {
+            throw "Desktop EXE missing or invalid: $desktopExe"
+          }
+
+      - name: Compile Lightweight WebApp Launcher EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build, release\WebApp | Out-Null
           if (-not (Test-Path "build\icon.ico") -and (Test-Path "public\favicon.ico")) {
             Copy-Item "public\favicon.ico" "build\icon.ico" -Force
           }
@@ -42,38 +69,54 @@ jobs:
           if (-not (Test-Path $csc)) {
             $csc = "${env:SystemRoot}\Microsoft.NET\Framework\v4.0.30319\csc.exe"
           }
-          & $csc /nologo /optimize+ /target:winexe /main:SoilNailDesignSuite.Program /win32icon:build\icon.ico /resource:resources\app_assets.bundle,SoilNailAssets /out:release\SoilNailDesignSuite1.0.exe /r:System.dll scripts\SoilNailLauncher.cs
+          $outExe = "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe"
+          if (Test-Path "build\icon.ico") {
+            & $csc /nologo /optimize+ /target:winexe /main:SoilNailDesignSuite.Program /win32icon:build\icon.ico /resource:resources\app_assets.bundle,SoilNailAssets /out:$outExe /r:System.dll scripts\SoilNailLauncher.cs
+          }
+          if (-not (Test-Path $outExe) -or $LASTEXITCODE -ne 0) {
+            Write-Host "Retrying csc.exe compilation without win32icon..."
+            $global:LASTEXITCODE = 0
+            & $csc /nologo /optimize+ /target:winexe /main:SoilNailDesignSuite.Program /resource:resources\app_assets.bundle,SoilNailAssets /out:$outExe /r:System.dll scripts\SoilNailLauncher.cs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path $outExe) -or (Get-Item $outExe).Length -lt 500000) {
+            throw "WebApp Launcher EXE failed to compile"
+          }
 
-      - name: Upload Windows Standalone Artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload Windows Desktop & WebApp Artifacts
+        uses: actions/upload-artifact@v6
         with:
-          name: SoilNailDesignSuite1.0-Windows-EXE
+          name: SoilNailDesignSuite1.0-Windows-And-WebApp
           path: |
-            release/SoilNailDesignSuite1.0.exe
+            release/WindowsApp/SoilNailDesignSuite1.0-Desktop-x64.exe
+            release/WebApp/SoilNail_Design_Suite_Offline.html
+            release/WebApp/SoilNailDesignSuite1.0-WebApp.exe
 
   build-android-apk:
     name: Build Offline Android ARMv8 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22'
 
       - name: Setup Java JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install and Build Web Distribution
+      - name: Install and Build Clean Web Distribution for Android
         run: |
-          npm install --no-audit --no-fund --legacy-peer-deps
+          rm -f package-lock.json
+          npm install --include=optional --no-audit --no-fund --legacy-peer-deps
           npm run build
+          rm -rf dist/win-desktop-parts dist/android-apk-parts dist/assets/aistudio
+          rm -f dist/*.apk dist/*.exe dist/*.zip dist/SoilNail_Design_Suite_Offline.html
 
       - name: Build Offline Capacitor Android ARMv8 APK
         run: |
@@ -94,33 +137,34 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           cd ..
-          mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/SoilNailDesignSuite1.0-arm64-v8a.apk
+          mkdir -p release/Android
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Android/SoilNailDesignSuite1.0-arm64-v8a.apk
+          ls -lh release/Android/SoilNailDesignSuite1.0-arm64-v8a.apk
 
       - name: Upload Android ARMv8 APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: SoilNailDesignSuite1.0-Android-ARMv8-APK
-          path: release/SoilNailDesignSuite1.0-arm64-v8a.apk
+          path: release/Android/SoilNailDesignSuite1.0-arm64-v8a.apk
 
   package-release:
-    name: Bundle Complete Package (Windows EXE + Android APK)
+    name: Bundle Complete Package (Windows EXE + WebApp + Android APK)
     needs: [ build-windows, build-android-apk ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Download Windows EXE Artifact
-        uses: actions/download-artifact@v4
+      - name: Download Windows & WebApp Artifacts
+        uses: actions/download-artifact@v7
         with:
-          name: SoilNailDesignSuite1.0-Windows-EXE
-          path: pkg/Windows
+          name: SoilNailDesignSuite1.0-Windows-And-WebApp
+          path: pkg
 
       - name: Download Android APK Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: SoilNailDesignSuite1.0-Android-ARMv8-APK
           path: pkg/Android
@@ -129,12 +173,14 @@ jobs:
         run: |
           cp LICENSE README.md README_FA.md pkg/
           mkdir -p release
-          cp pkg/Windows/SoilNailDesignSuite1.0.exe release/
+          cp pkg/WindowsApp/SoilNailDesignSuite1.0-Desktop-x64.exe release/
           cp pkg/Android/SoilNailDesignSuite1.0-arm64-v8a.apk release/
+          cp pkg/WebApp/SoilNail_Design_Suite_Offline.html release/
           (cd pkg && zip -r ../release/SoilNailDesignSuite1.0-Complete-Package.zip .)
+          ls -lh release/
 
       - name: Upload Unified Complete Package Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: SoilNailDesignSuite1.0-Complete-Package
           path: release/SoilNailDesignSuite1.0-Complete-Package.zip
@@ -144,6 +190,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release/SoilNailDesignSuite1.0.exe
+            release/SoilNailDesignSuite1.0-Desktop-x64.exe
             release/SoilNailDesignSuite1.0-arm64-v8a.apk
+            release/SoilNail_Design_Suite_Offline.html
             release/SoilNailDesignSuite1.0-Complete-Package.zip

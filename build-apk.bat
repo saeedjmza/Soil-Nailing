@@ -94,7 +94,8 @@ if not exist "dist\index.html" (
 )
 if not exist "dist\index.html" (
     if not exist "node_modules\vite\package.json" (
-        call npm install --no-audit --no-fund --legacy-peer-deps
+        if exist "package-lock.json" del /f /q "package-lock.json" >nul 2>nul
+        call npm install --include=optional --no-audit --no-fund --legacy-peer-deps
     )
     call npm run build
 )
