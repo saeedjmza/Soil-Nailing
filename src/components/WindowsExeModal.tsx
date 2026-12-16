@@ -142,7 +142,7 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setExeStatus(
         isFa
           ? `فایل ${DESKTOP_EXE_FILENAME} با موفقیت دانلود شد.`
@@ -182,7 +182,7 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       console.error(err);
     } finally {
@@ -287,6 +287,9 @@ All 3 ready-to-use editions are included in this package:
                 : `Adding Windows Desktop (.EXE): ${loadedMB} / ${totalMB} MB (${pct}%)`
             );
           });
+          if (exeBytes.byteLength < 50_000_000 || exeBytes[0] !== 0x4d || exeBytes[1] !== 0x5a) {
+            throw new Error(`Invalid or empty Desktop EXE payload (${exeBytes.byteLength} bytes)`);
+          }
           zip.file(`WindowsApp/${DESKTOP_EXE_FILENAME}`, exeBytes, { compression: 'STORE' });
           desktopExeIncluded = true;
         } catch (exeErr) {
@@ -324,7 +327,7 @@ All 3 ready-to-use editions are included in this package:
       }
 
       setZipStatus(isFa ? 'در حال بسته‌بندی فایل نهایی ZIP...' : 'Packaging final ZIP archive...');
-      const content = await zip.generateAsync({ type: 'blob', streamFiles: true });
+      const content = await zip.generateAsync({ type: 'blob', streamFiles: false });
       const url = URL.createObjectURL(content);
       const a = document.createElement('a');
       a.href = url;
@@ -337,7 +340,7 @@ All 3 ready-to-use editions are included in this package:
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
       if (desktopExeIncluded && apkIncluded) {
         setZipStatus(

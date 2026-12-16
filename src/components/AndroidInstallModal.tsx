@@ -76,7 +76,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
       const sizeMb = (built.blob.size / 1048576).toFixed(1);
       setApkStatus(

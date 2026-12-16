@@ -128,15 +128,29 @@ set "DESKTOP_EXE_OUT=release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe"
 set "DESKTOP_PREBUILT=public\SoilNailDesignSuite1.0-Desktop-x64.exe"
 set "DESKTOP_MANIFEST=public\win-desktop-parts\manifest.json"
 
+rem Reject 0-byte or truncated Desktop EXE files before checking existence
+if exist "%DESKTOP_EXE_OUT%" (
+    for %%F in ("%DESKTOP_EXE_OUT%") do if %%~zF LSS 50000000 del /f /q "%DESKTOP_EXE_OUT%" >nul 2>nul
+)
+if exist "release\SoilNailDesignSuite1.0-Desktop-x64.exe" (
+    for %%F in ("release\SoilNailDesignSuite1.0-Desktop-x64.exe") do if %%~zF LSS 50000000 del /f /q "release\SoilNailDesignSuite1.0-Desktop-x64.exe" >nul 2>nul
+)
+if exist "%DESKTOP_PREBUILT%" (
+    for %%F in ("%DESKTOP_PREBUILT%") do if %%~zF LSS 50000000 set "DESKTOP_PREBUILT="
+)
+
 if "%FORCE_REBUILD%"=="0" (
     if exist "%DESKTOP_EXE_OUT%" (
         echo [OK] Prebuilt standalone Windows Desktop EXE already present in release\WindowsApp\.
-    ) else if exist "%DESKTOP_PREBUILT%" (
+    ) else if exist "release\SoilNailDesignSuite1.0-Desktop-x64.exe" (
+        echo [OK] Copying prebuilt standalone Windows Desktop EXE from release\...
+        copy /y "release\SoilNailDesignSuite1.0-Desktop-x64.exe" "%DESKTOP_EXE_OUT%" >nul 2>nul
+    ) else if not "%DESKTOP_PREBUILT%"=="" if exist "%DESKTOP_PREBUILT%" (
         echo [OK] Copying prebuilt standalone Windows Desktop EXE from public\...
         copy /y "%DESKTOP_PREBUILT%" "%DESKTOP_EXE_OUT%" >nul 2>nul
     ) else if exist "%DESKTOP_MANIFEST%" (
         echo [INFO] Assembling standalone Windows Desktop EXE from offline parts ^(public\win-desktop-parts\^)...
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "$m = Get-Content -Raw 'public\win-desktop-parts\manifest.json' | ConvertFrom-Json; $out = [System.IO.File]::Create('release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'); try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path 'public\win-desktop-parts' $p.file)); $out.Write($bytes, 0, $bytes.Length) } } finally { $out.Close() }"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
     )
 )
 
@@ -154,19 +168,25 @@ if not exist "%DESKTOP_EXE_OUT%" (
             call npx electron-builder --win portable --x64 --config electron-builder.json
         )
     )
-    if not exist "%DESKTOP_EXE_OUT%" if exist "%DESKTOP_PREBUILT%" (
+    if not exist "%DESKTOP_EXE_OUT%" if not "%DESKTOP_PREBUILT%"=="" if exist "%DESKTOP_PREBUILT%" (
         copy /y "%DESKTOP_PREBUILT%" "%DESKTOP_EXE_OUT%" >nul 2>nul
     )
     if not exist "%DESKTOP_EXE_OUT%" if exist "%DESKTOP_MANIFEST%" (
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "$m = Get-Content -Raw 'public\win-desktop-parts\manifest.json' | ConvertFrom-Json; $out = [System.IO.File]::Create('release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'); try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path 'public\win-desktop-parts' $p.file)); $out.Write($bytes, 0, $bytes.Length) } } finally { $out.Close() }"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
     )
 )
 
+set "DESKTOP_VALID=0"
 if exist "%DESKTOP_EXE_OUT%" (
-    copy /y "%DESKTOP_EXE_OUT%" "release\SoilNailDesignSuite1.0-Desktop-x64.exe" >nul 2>nul
-    echo [OK] Standalone Windows EXE ^(No Browser Required^): %DESKTOP_EXE_OUT%
-) else (
-    echo [WARN] Standalone Windows Desktop EXE was not found. Ensure public\win-desktop-parts\ exists or run builtall.bat --rebuild online.
+    for %%F in ("%DESKTOP_EXE_OUT%") do if %%~zF GEQ 50000000 (
+        set "DESKTOP_VALID=1"
+        copy /y "%DESKTOP_EXE_OUT%" "release\SoilNailDesignSuite1.0-Desktop-x64.exe" >nul 2>nul
+        echo [OK] Standalone Windows EXE ^(No Browser Required^): %DESKTOP_EXE_OUT% ^(%%~zF bytes^)
+    )
+)
+if "%DESKTOP_VALID%"=="0" (
+    if exist "%DESKTOP_EXE_OUT%" del /f /q "%DESKTOP_EXE_OUT%" >nul 2>nul
+    echo [WARN] Valid Standalone Windows Desktop EXE was not found. Ensure public\win-desktop-parts\ exists or run builtall.bat --rebuild online.
 )
 
 echo.
@@ -201,7 +221,7 @@ if exist "release\SoilNailDesignSuite1.0-arm64-v8a.apk" (
     copy /y "release\SoilNailDesignSuite1.0-arm64-v8a.apk" "%APK_OUT%" >nul 2>nul
 ) else if exist "%APK_MANIFEST%" (
     echo [INFO] Assembling signed Android ARM64 APK from offline parts ^(public\android-apk-parts\^)...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$m = Get-Content -Raw 'public\android-apk-parts\manifest.json' | ConvertFrom-Json; $out = [System.IO.File]::Create('release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk'); try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path 'public\android-apk-parts' $p.file)); $out.Write($bytes, 0, $bytes.Length) } } finally { $out.Close() }"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\android-apk-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 1000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Android APK assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
     if exist "%APK_OUT%" copy /y "%APK_OUT%" "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
 ) else if not "%APK_PREBUILT%"=="" if exist "%APK_PREBUILT%" (
     copy /y "%APK_PREBUILT%" "%APK_OUT%" >nul 2>nul
