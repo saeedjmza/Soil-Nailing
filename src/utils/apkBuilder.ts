@@ -20,10 +20,85 @@ export function getActivePublicAppOrigin(): string {
   return OFFICIAL_ANDROID_URL;
 }
 
+interface ApkManifest {
+  filename: string;
+  totalBytes: number;
+  sha256?: string;
+  parts: Array<{ file: string; bytes: number }>;
+}
+
+const APK_PARTS_BASE = '/android-apk-parts';
+const APK_FILENAME = 'SoilNailDesignSuite1.0-arm64-v8a.apk';
+const MIN_VALID_APK_BYTES = 1_000_000;
+
+function isValidApkBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteLength >= MIN_VALID_APK_BYTES &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04
+  );
+}
+
+async function tryFetchApkFromParts(): Promise<BuiltApkPackage | null> {
+  try {
+    const manifestResp = await fetch(`${APK_PARTS_BASE}/manifest.json`, { cache: 'no-store' });
+    if (!manifestResp.ok) return null;
+    const ct = (manifestResp.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) return null;
+
+    const manifest = (await manifestResp.json()) as ApkManifest;
+    if (
+      !manifest ||
+      !Array.isArray(manifest.parts) ||
+      manifest.parts.length === 0 ||
+      manifest.totalBytes < MIN_VALID_APK_BYTES
+    ) {
+      return null;
+    }
+
+    const merged = new Uint8Array(manifest.totalBytes);
+    let offset = 0;
+
+    for (const part of manifest.parts) {
+      const partResp = await fetch(`${APK_PARTS_BASE}/${part.file}`, { cache: 'no-store' });
+      if (!partResp.ok) return null;
+      const partCt = (partResp.headers.get('content-type') || '').toLowerCase();
+      if (partCt.includes('text/html')) return null;
+
+      const chunk = new Uint8Array(await partResp.arrayBuffer());
+      if (chunk.byteLength === 0 || offset + chunk.byteLength > manifest.totalBytes) {
+        return null;
+      }
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    if (offset !== manifest.totalBytes || !isValidApkBytes(merged)) {
+      return null;
+    }
+
+    return {
+      blob: new Blob([merged], { type: 'application/vnd.android.package-archive' }),
+      fileName: manifest.filename || APK_FILENAME,
+      source: 'bundled',
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function tryFetchBundledApk(): Promise<BuiltApkPackage | null> {
+  const fromParts = await tryFetchApkFromParts();
+  if (fromParts) {
+    return fromParts;
+  }
+
   const candidateUrls = [
-    '/SoilNailDesignSuite1.0-arm64-v8a.apk',
-    '/release/SoilNailDesignSuite1.0-arm64-v8a.apk',
+    `/${APK_FILENAME}`,
+    `/release/Android/${APK_FILENAME}`,
+    `/release/${APK_FILENAME}`,
   ];
 
   for (const url of candidateUrls) {
@@ -33,21 +108,12 @@ async function tryFetchBundledApk(): Promise<BuiltApkPackage | null> {
       const contentType = (resp.headers.get('content-type') || '').toLowerCase();
       if (contentType.includes('text/html')) continue;
 
-      const buf = await resp.arrayBuffer();
-      if (buf.byteLength < 1024) continue;
-
-      // Real Android APK is a ZIP archive starting with 'PK\x03\x04'
-      const header = new Uint8Array(buf.slice(0, 4));
-      const isZip =
-        header[0] === 0x50 &&
-        header[1] === 0x4b &&
-        header[2] === 0x03 &&
-        header[3] === 0x04;
-      if (!isZip) continue;
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      if (!isValidApkBytes(bytes)) continue;
 
       return {
-        blob: new Blob([buf], { type: 'application/vnd.android.package-archive' }),
-        fileName: 'SoilNailDesignSuite1.0-arm64-v8a.apk',
+        blob: new Blob([bytes], { type: 'application/vnd.android.package-archive' }),
+        fileName: APK_FILENAME,
         source: 'bundled',
       };
     } catch {
@@ -65,8 +131,8 @@ export async function buildOrFetchAndroidApk(
 
   onStatus?.(
     isFa
-      ? 'در حال بررسی وجود فایل آماده *.APK در بسته برنامه...'
-      : 'Checking for bundled *.APK in application package...'
+      ? 'در حال استخراج فایل آماده و امضاشده *.APK از بسته برنامه...'
+      : 'Fetching prebuilt signed *.APK from application package...'
   );
 
   const bundled = await tryFetchBundledApk();
@@ -195,17 +261,16 @@ export async function buildOrFetchAndroidApk(
   );
 
   if (apkEntryName) {
-    const apkBytes = await zip.files[apkEntryName].async('blob');
+    const apkBytes = await zip.files[apkEntryName].async('uint8array');
+    if (apkBytes.byteLength < 100_000 || apkBytes[0] !== 0x50 || apkBytes[1] !== 0x4b) {
+      throw new Error('Extracted APK entry was empty or invalid');
+    }
     return {
-      blob: new Blob([apkBytes], { type: 'application/vnd.android.package-archive' }),
-      fileName: 'SoilNailDesignSuite1.0-arm64-v8a.apk',
+      blob: new Blob([apkBytes as BlobPart], { type: 'application/vnd.android.package-archive' }),
+      fileName: APK_FILENAME,
       source: 'cloudapk',
     };
   }
 
-  return {
-    blob: zipBlob,
-    fileName: 'SoilNailDesignSuite1.0-android-package.zip',
-    source: 'cloudapk',
-  };
+  throw new Error('No valid APK found inside CloudAPK package');
 }

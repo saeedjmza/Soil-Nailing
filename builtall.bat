@@ -60,9 +60,11 @@ if exist "public\SoilNail_Design_Suite_Offline.html" (
 if exist "dist\index.html" (
     if exist "release\WebApp\dist" rmdir /s /q "release\WebApp\dist" >nul 2>nul
     mkdir "release\WebApp\dist" >nul 2>nul
-    robocopy "dist" "release\WebApp\dist" /E /XF *.exe *.apk *.zip *.map SoilNail_Design_Suite_Offline.html >nul 2>nul
+    robocopy "dist" "release\WebApp\dist" /E /XD win-desktop-parts android-apk-parts aistudio /XF *.exe *.apk *.zip *.map SoilNail_Design_Suite_Offline.html >nul 2>nul
     if errorlevel 8 xcopy "dist\*" "release\WebApp\dist\" /E /I /Y >nul 2>nul
     if exist "release\WebApp\dist\assets\aistudio" rmdir /s /q "release\WebApp\dist\assets\aistudio" >nul 2>nul
+    if exist "release\WebApp\dist\win-desktop-parts" rmdir /s /q "release\WebApp\dist\win-desktop-parts" >nul 2>nul
+    if exist "release\WebApp\dist\android-apk-parts" rmdir /s /q "release\WebApp\dist\android-apk-parts" >nul 2>nul
     del /f /q "release\WebApp\dist\*.exe" "release\WebApp\dist\*.apk" "release\WebApp\dist\*.zip" "release\WebApp\dist\SoilNail_Design_Suite_Offline.html" >nul 2>nul
     echo [OK] PWA Web App Folder          : release\WebApp\dist\
 ) else if exist "resources\app_assets.bundle" (
@@ -173,6 +175,7 @@ echo [3/4] Preparing Android Mobile APK ^(ARM64-v8a / ARMv8^)...
 echo ==============================================================================
 set "APK_OUT=release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk"
 set "APK_PREBUILT=public\SoilNailDesignSuite1.0-arm64-v8a.apk"
+set "APK_MANIFEST=public\android-apk-parts\manifest.json"
 
 if "%FORCE_REBUILD%"=="1" (
     set "SDK_FOUND="
@@ -183,17 +186,38 @@ if "%FORCE_REBUILD%"=="1" (
     if not "%SDK_FOUND%"=="" call "%~dp0build-apk.bat" --auto
 )
 
+rem Reject 0-byte or truncated APK placeholders before copying
+if exist "release\SoilNailDesignSuite1.0-arm64-v8a.apk" (
+    for %%F in ("release\SoilNailDesignSuite1.0-arm64-v8a.apk") do if %%~zF LSS 1000000 del /f /q "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
+)
+if exist "%APK_OUT%" (
+    for %%F in ("%APK_OUT%") do if %%~zF LSS 1000000 del /f /q "%APK_OUT%" >nul 2>nul
+)
+if exist "%APK_PREBUILT%" (
+    for %%F in ("%APK_PREBUILT%") do if %%~zF LSS 1000000 set "APK_PREBUILT="
+)
+
 if exist "release\SoilNailDesignSuite1.0-arm64-v8a.apk" (
     copy /y "release\SoilNailDesignSuite1.0-arm64-v8a.apk" "%APK_OUT%" >nul 2>nul
-) else if exist "%APK_PREBUILT%" (
+) else if exist "%APK_MANIFEST%" (
+    echo [INFO] Assembling signed Android ARM64 APK from offline parts ^(public\android-apk-parts\^)...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$m = Get-Content -Raw 'public\android-apk-parts\manifest.json' | ConvertFrom-Json; $out = [System.IO.File]::Create('release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk'); try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path 'public\android-apk-parts' $p.file)); $out.Write($bytes, 0, $bytes.Length) } } finally { $out.Close() }"
+    if exist "%APK_OUT%" copy /y "%APK_OUT%" "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
+) else if not "%APK_PREBUILT%"=="" if exist "%APK_PREBUILT%" (
     copy /y "%APK_PREBUILT%" "%APK_OUT%" >nul 2>nul
     copy /y "%APK_PREBUILT%" "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
 )
 
+set "APK_VALID=0"
 if exist "%APK_OUT%" (
-    echo [OK] Android Signed ARM64 APK : %APK_OUT%
-) else (
-    echo [WARN] Android APK not found. Run build-apk.bat to compile from source.
+    for %%F in ("%APK_OUT%") do if %%~zF GEQ 1000000 (
+        set "APK_VALID=1"
+        echo [OK] Android Signed ARM64 APK : %APK_OUT% ^(%%~zF bytes^)
+    )
+)
+if "%APK_VALID%"=="0" (
+    if exist "%APK_OUT%" del /f /q "%APK_OUT%" >nul 2>nul
+    echo [WARN] Valid Android APK not found. Run build-apk.bat or ensure public\android-apk-parts\ exists.
 )
 
 echo.

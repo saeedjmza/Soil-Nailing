@@ -304,14 +304,17 @@ All 3 ready-to-use editions are included in this package:
         try {
           const builtApk = await buildOrFetchAndroidApk((msg) => setZipStatus(msg), lang);
           const apkBuf = new Uint8Array(await builtApk.blob.arrayBuffer());
+          if (apkBuf.byteLength < 1_000_000 || apkBuf[0] !== 0x50 || apkBuf[1] !== 0x4b) {
+            throw new Error(`Invalid or empty APK payload (${apkBuf.byteLength} bytes)`);
+          }
           zip.file(`Android/${builtApk.fileName}`, apkBuf, { compression: 'STORE' });
           apkIncluded = true;
         } catch (apkErr) {
           console.warn('Could not embed Android APK into ZIP:', apkErr);
           warnings.push(
             isFa
-              ? 'فایل APK از آدرس فعلی قابل دریافت نبود (از builtall.bat یا build-apk.bat استفاده کنید).'
-              : 'APK could not be fetched from this URL (use builtall.bat or build-apk.bat).'
+              ? 'فایل APK معتبر از بسته برنامه دریافت نشد (از builtall.bat یا build-apk.bat استفاده کنید).'
+              : 'Valid APK could not be fetched from package assets (use builtall.bat or build-apk.bat).'
           );
         }
       }
@@ -321,7 +324,7 @@ All 3 ready-to-use editions are included in this package:
       }
 
       setZipStatus(isFa ? 'در حال بسته‌بندی فایل نهایی ZIP...' : 'Packaging final ZIP archive...');
-      const content = await zip.generateAsync({ type: 'blob' });
+      const content = await zip.generateAsync({ type: 'blob', streamFiles: true });
       const url = URL.createObjectURL(content);
       const a = document.createElement('a');
       a.href = url;

@@ -14,6 +14,7 @@
     "!dist/SoilNail_Design_Suite_Offline.html",
     "!dist/assets/aistudio/**/*",
     "!dist/win-desktop-parts/**/*",
+    "!dist/android-apk-parts/**/*",
     "electron/**/*",
     "build/icon.ico",
     "package.json"

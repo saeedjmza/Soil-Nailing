@@ -35,6 +35,7 @@ function pack() {
     return (
       !relPath.startsWith('assets/aistudio/') &&
       !relPath.startsWith('win-desktop-parts/') &&
+      !relPath.startsWith('android-apk-parts/') &&
       !relPath.endsWith('.map') &&
       !relPath.endsWith('.apk') &&
       !relPath.endsWith('.exe') &&

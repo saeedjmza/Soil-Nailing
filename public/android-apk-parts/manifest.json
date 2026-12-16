@@ -1,0 +1,11 @@
+{
+  "filename": "SoilNailDesignSuite1.0-arm64-v8a.apk",
+  "totalBytes": 7297302,
+  "sha256": "2d871c10302676302f05194b25d122a5ace6cd79410f255e822b2b36396fae55",
+  "parts": [
+    {
+      "file": "part_01.bin",
+      "bytes": 7297302
+    }
+  ]
+}

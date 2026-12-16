@@ -66,6 +66,9 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
 
     try {
       const built = await buildOrFetchAndroidApk((msg) => setApkStatus(msg), lang);
+      if (built.blob.size < 1_000_000) {
+        throw new Error(`APK size too small (${built.blob.size} bytes)`);
+      }
       const url = URL.createObjectURL(built.blob);
       const a = document.createElement('a');
       a.href = url;
@@ -75,17 +78,18 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
       a.remove();
       URL.revokeObjectURL(url);
 
+      const sizeMb = (built.blob.size / 1048576).toFixed(1);
       setApkStatus(
         isFa
-          ? `فایل ${built.fileName} با موفقیت آماده و دانلود شد.`
-          : `${built.fileName} downloaded successfully.`
+          ? `فایل ${built.fileName} (${sizeMb} MB) با موفقیت آماده و دانلود شد.`
+          : `${built.fileName} (${sizeMb} MB) downloaded successfully.`
       );
     } catch (err) {
       console.error(err);
       setApkError(
         isFa
-          ? 'سرور ابری PWABuilder به آدرس فعلی دسترسی عمومی نداشت (پیش‌نمایش خصوصی یا عدم انتشار). ابتدا نسخه منتشرشده (Share) را باز کنید یا از اسکریپت آفلاین build-apk.bat در پوشه پروژه استفاده نمایید.'
-          : 'CloudAPK could not reach this URL publicly (private preview or unpublished URL). Open the published Share URL or run build-apk.bat locally.'
+          ? 'خطا در دریافت فایل APK. لطفاً اسکریپت آفلاین builtall.bat یا build-apk.bat را در پوشه پروژه اجرا نمایید.'
+          : 'Failed to retrieve APK file. Please run builtall.bat or build-apk.bat in the project folder.'
       );
       setApkStatus('');
     } finally {
@@ -105,7 +109,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
             <AppLogo size="md" className="shrink-0" />
             <div>
               <h3 className="text-sm sm:text-base font-bold text-slate-100 flex flex-wrap items-center gap-2">
-                <span>{isFa ? 'اپلیکیشن اندروید و نصب موبایل (WebAPK)' : 'Android App & Mobile Installation'}</span>
+                <span>{isFa ? 'اپلیکیشن اندروید و نصب موبایل (ARM64 APK)' : 'Android App & Mobile Installation (ARM64 APK)'}</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono">
                   Android 6 - 15 / iOS
                 </span>
@@ -153,7 +157,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
             }`}
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{isFa ? 'تولید فایل *.APK (PWABuilder)' : 'Signed *.APK Package'}</span>
+            <span>{isFa ? 'دانلود مستقیم فایل *.APK (~7 MB)' : 'Download *.APK (~7 MB)'}</span>
           </button>
 
           <button
@@ -288,17 +292,17 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
                   <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs">
                     <Download className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>
-                      {isFa ? 'ساخت و دانلود مستقیم فایل *.APK (بدون نصب ابزار)' : 'Direct 1-Click Signed *.APK Build & Download'}
+                      {isFa ? 'دانلود مستقیم فایل نصبی *.APK آماده نصب (ARM64-v8a)' : 'Direct Signed *.APK Download (ARM64-v8a)'}
                     </span>
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-mono border border-cyan-500/30">
-                    Direct APK
+                    7.0 MB Ready
                   </span>
                 </div>
                 <p className="text-slate-300 text-[11px] leading-relaxed">
                   {isFa
-                    ? 'این ابزار مستقیماً بستهٔ نصبی اندروید را ساخته و فایل آمادهٔ *.apk را برای نصب روی گوشی دانلود می‌کند (نیازمند دسترسی عمومی لینک منتشرشدهٔ برنامه):'
-                    : 'Builds and extracts the signed Android *.apk directly into your downloads (requires the published public app URL):'}
+                    ? 'نسخه بومی اندروید (Capacitor ARM64-v8a) از پیش کامپایل و امضای دیجیتال شده و آماده نصب ۱۰۰٪ آفلاین روی گوشی‌های اندروید است:'
+                    : 'Prebuilt, signed native Android APK (Capacitor ARM64-v8a) bundled offline inside the package and ready for immediate installation:'}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -311,8 +315,8 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
                     {apkBuilding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                     <span>
                       {apkBuilding
-                        ? isFa ? 'در حال ساخت APK...' : 'Building APK...'
-                        : isFa ? 'ساخت و دانلود مستقیم *.APK' : 'Build & Download *.APK'}
+                        ? isFa ? 'در حال آماده‌سازی APK...' : 'Preparing APK...'
+                        : isFa ? 'دانلود مستقیم فایل *.APK (7 MB)' : 'Download Signed *.APK (7 MB)'}
                     </span>
                   </button>
 
