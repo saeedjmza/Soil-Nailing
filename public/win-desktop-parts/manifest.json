@@ -5,27 +5,83 @@
   "parts": [
     {
       "file": "part_01.bin",
-      "bytes": 14680064
+      "bytes": 4194304
     },
     {
       "file": "part_02.bin",
-      "bytes": 14680064
+      "bytes": 4194304
     },
     {
       "file": "part_03.bin",
-      "bytes": 14680064
+      "bytes": 4194304
     },
     {
       "file": "part_04.bin",
-      "bytes": 14680064
+      "bytes": 4194304
     },
     {
       "file": "part_05.bin",
-      "bytes": 14680064
+      "bytes": 4194304
     },
     {
       "file": "part_06.bin",
-      "bytes": 6439881
+      "bytes": 4194304
+    },
+    {
+      "file": "part_07.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_08.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_09.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_10.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_11.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_12.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_13.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_14.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_15.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_16.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_17.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_18.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_19.bin",
+      "bytes": 4194304
+    },
+    {
+      "file": "part_20.bin",
+      "bytes": 148425
     }
   ]
 }

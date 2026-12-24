@@ -57,27 +57,11 @@ if exist "public\SoilNail_Design_Suite_Offline.html" (
     echo [OK] Offline Single-File Web App : release\WebApp\SoilNail_Design_Suite_Offline.html
 )
 
-if exist "dist\index.html" (
-    if exist "release\WebApp\dist" rmdir /s /q "release\WebApp\dist" >nul 2>nul
-    mkdir "release\WebApp\dist" >nul 2>nul
-    robocopy "dist" "release\WebApp\dist" /E /XD win-desktop-parts android-apk-parts aistudio /XF *.exe *.apk *.zip *.map SoilNail_Design_Suite_Offline.html >nul 2>nul
-    if errorlevel 8 xcopy "dist\*" "release\WebApp\dist\" /E /I /Y >nul 2>nul
-    if exist "release\WebApp\dist\assets\aistudio" rmdir /s /q "release\WebApp\dist\assets\aistudio" >nul 2>nul
-    if exist "release\WebApp\dist\win-desktop-parts" rmdir /s /q "release\WebApp\dist\win-desktop-parts" >nul 2>nul
-    if exist "release\WebApp\dist\android-apk-parts" rmdir /s /q "release\WebApp\dist\android-apk-parts" >nul 2>nul
-    del /f /q "release\WebApp\dist\*.exe" "release\WebApp\dist\*.apk" "release\WebApp\dist\*.zip" "release\WebApp\dist\SoilNail_Design_Suite_Offline.html" >nul 2>nul
-    echo [OK] PWA Web App Folder          : release\WebApp\dist\
-) else if exist "resources\app_assets.bundle" (
+if not exist "dist\index.html" if exist "resources\app_assets.bundle" (
     where node.exe >nul 2>nul
-    if not errorlevel 1 (
-        node "scripts\unpack-assets.cjs" >nul 2>nul
-        if exist "dist\index.html" (
-            if exist "release\WebApp\dist" rmdir /s /q "release\WebApp\dist" >nul 2>nul
-            mkdir "release\WebApp\dist" >nul 2>nul
-            xcopy "dist\*" "release\WebApp\dist\" /E /I /Y >nul 2>nul
-        )
-    )
+    if not errorlevel 1 node "scripts\unpack-assets.cjs" >nul 2>nul
 )
+if exist "release\WebApp\dist" rmdir /s /q "release\WebApp\dist" >nul 2>nul
 
 (
 echo @echo off
@@ -114,10 +98,17 @@ echo ^<style^>body, html { margin:0; padding:0; width:100%%; height:100%%; overf
 echo ^</head^>^<body^>^<iframe src="SoilNail_Design_Suite_Offline.html"^>^</iframe^>^</body^>^</html^>
 ) > "release\WebApp\SoilNail_Design_Suite_App.hta"
 
+taskkill /f /im "SoilNailDesignSuite1.0-WebApp.exe" >nul 2>nul
+taskkill /f /im "SoilNailDesignSuite1.0.exe" >nul 2>nul
 call "%~dp0build-portable-exe.bat" --nopause
 if exist "release\SoilNailDesignSuite1.0.exe" (
-    move /y "release\SoilNailDesignSuite1.0.exe" "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe" >nul 2>nul
-    echo [OK] WebApp EXE Launcher         : release\WebApp\SoilNailDesignSuite1.0-WebApp.exe
+    copy /y "release\SoilNailDesignSuite1.0.exe" "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe" >nul 2>nul
+    if errorlevel 1 (
+        ping 127.0.0.1 -n 3 >nul
+        copy /y "release\SoilNailDesignSuite1.0.exe" "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe" >nul 2>nul
+    )
+    del /f /q "release\SoilNailDesignSuite1.0.exe" >nul 2>nul
+    if exist "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe" echo [OK] WebApp EXE Launcher         : release\WebApp\SoilNailDesignSuite1.0-WebApp.exe
 )
 
 echo.
@@ -150,7 +141,7 @@ if "%FORCE_REBUILD%"=="0" (
         copy /y "%DESKTOP_PREBUILT%" "%DESKTOP_EXE_OUT%" >nul 2>nul
     ) else if exist "%DESKTOP_MANIFEST%" (
         echo [INFO] Assembling standalone Windows Desktop EXE from offline parts ^(public\win-desktop-parts\^)...
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $pPath = Join-Path $partsDir $p.file; $bytes = [System.IO.File]::ReadAllBytes($pPath); if ($bytes.Length -ne [long]$p.bytes) { throw ('Chunk truncated or corrupted: ' + $p.file + ' (' + $bytes.Length + ' != ' + $p.bytes + ' bytes)') }; $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
     )
 )
 
@@ -172,7 +163,7 @@ if not exist "%DESKTOP_EXE_OUT%" (
         copy /y "%DESKTOP_PREBUILT%" "%DESKTOP_EXE_OUT%" >nul 2>nul
     )
     if not exist "%DESKTOP_EXE_OUT%" if exist "%DESKTOP_MANIFEST%" (
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\win-desktop-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $pPath = Join-Path $partsDir $p.file; $bytes = [System.IO.File]::ReadAllBytes($pPath); if ($bytes.Length -ne [long]$p.bytes) { throw ('Chunk truncated or corrupted: ' + $p.file + ' (' + $bytes.Length + ' != ' + $p.bytes + ' bytes)') }; $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 50000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Desktop EXE assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
     )
 )
 
@@ -180,10 +171,10 @@ set "DESKTOP_VALID=0"
 if exist "%DESKTOP_EXE_OUT%" (
     for %%F in ("%DESKTOP_EXE_OUT%") do if %%~zF GEQ 50000000 (
         set "DESKTOP_VALID=1"
-        copy /y "%DESKTOP_EXE_OUT%" "release\SoilNailDesignSuite1.0-Desktop-x64.exe" >nul 2>nul
         echo [OK] Standalone Windows EXE ^(No Browser Required^): %DESKTOP_EXE_OUT% ^(%%~zF bytes^)
     )
 )
+if exist "release\SoilNailDesignSuite1.0-Desktop-x64.exe" del /f /q "release\SoilNailDesignSuite1.0-Desktop-x64.exe" >nul 2>nul
 if "%DESKTOP_VALID%"=="0" (
     if exist "%DESKTOP_EXE_OUT%" del /f /q "%DESKTOP_EXE_OUT%" >nul 2>nul
     echo [WARN] Valid Standalone Windows Desktop EXE was not found. Ensure public\win-desktop-parts\ exists or run builtall.bat --rebuild online.
@@ -218,14 +209,13 @@ if exist "%APK_PREBUILT%" (
 )
 
 if exist "release\SoilNailDesignSuite1.0-arm64-v8a.apk" (
-    copy /y "release\SoilNailDesignSuite1.0-arm64-v8a.apk" "%APK_OUT%" >nul 2>nul
+    if not exist "%APK_OUT%" copy /y "release\SoilNailDesignSuite1.0-arm64-v8a.apk" "%APK_OUT%" >nul 2>nul
+    del /f /q "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
 ) else if exist "%APK_MANIFEST%" (
     echo [INFO] Assembling signed Android ARM64 APK from offline parts ^(public\android-apk-parts\^)...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\android-apk-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $bytes = [System.IO.File]::ReadAllBytes((Join-Path $partsDir $p.file)); $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 1000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Android APK assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
-    if exist "%APK_OUT%" copy /y "%APK_OUT%" "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$root = (Get-Location).Path; $partsDir = Join-Path $root 'public\android-apk-parts'; $m = Get-Content -Raw (Join-Path $partsDir 'manifest.json') | ConvertFrom-Json; $finalPath = Join-Path $root 'release\Android\SoilNailDesignSuite1.0-arm64-v8a.apk'; $tmpPath = $finalPath + '.tmp'; if (Test-Path $tmpPath) { Remove-Item $tmpPath -Force }; $out = [System.IO.File]::Create($tmpPath); [long]$written = 0; try { foreach ($p in $m.parts) { $pPath = Join-Path $partsDir $p.file; $bytes = [System.IO.File]::ReadAllBytes($pPath); if ($bytes.Length -ne [long]$p.bytes) { throw ('Chunk truncated or corrupted: ' + $p.file + ' (' + $bytes.Length + ' != ' + $p.bytes + ' bytes)') }; $out.Write($bytes, 0, $bytes.Length); $written += $bytes.Length } } finally { $out.Close() }; if ($written -ne [long]$m.totalBytes -or $written -lt 1000000) { Remove-Item $tmpPath -Force -ErrorAction SilentlyContinue; throw ('Android APK assembly size mismatch: ' + $written) }; Move-Item -Force $tmpPath $finalPath"
 ) else if not "%APK_PREBUILT%"=="" if exist "%APK_PREBUILT%" (
     copy /y "%APK_PREBUILT%" "%APK_OUT%" >nul 2>nul
-    copy /y "%APK_PREBUILT%" "release\SoilNailDesignSuite1.0-arm64-v8a.apk" >nul 2>nul
 )
 
 set "APK_VALID=0"
@@ -263,7 +253,7 @@ echo ========================================================================
 
 if exist "release\SoilNailDesignSuite1.0-Complete-Package.zip" del /f /q "release\SoilNailDesignSuite1.0-Complete-Package.zip" >nul 2>nul
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$items = @(); if (Test-Path 'release\WindowsApp') { $items += 'release\WindowsApp' }; if (Test-Path 'release\WebApp') { $items += 'release\WebApp' }; if (Test-Path 'release\Android') { $items += 'release\Android' }; if (Test-Path 'release\README.txt') { $items += 'release\README.txt' }; if (Test-Path 'LICENSE') { $items += 'LICENSE' }; if (Test-Path 'README.md') { $items += 'README.md' }; if (Test-Path 'README_FA.md') { $items += 'README_FA.md' }; if ($items.Count -gt 0) { Compress-Archive -Path $items -DestinationPath 'release\SoilNailDesignSuite1.0-Complete-Package.zip' -Force }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName System.IO.Compression; Add-Type -AssemblyName System.IO.Compression.FileSystem; $root = (Get-Location).Path; $relRoot = Join-Path $root 'release'; $zipOut = Join-Path $relRoot 'SoilNailDesignSuite1.0-Complete-Package.zip'; $zipTmp = $zipOut + '.tmp'; if (Test-Path $zipTmp) { Remove-Item $zipTmp -Force -ErrorAction SilentlyContinue }; $fsOut = [System.IO.File]::Open($zipTmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None); $archive = New-Object System.IO.Compression.ZipArchive($fsOut, [System.IO.Compression.ZipArchiveMode]::Create, $false); try { foreach ($sub in @('WindowsApp','WebApp','Android')) { $dir = Join-Path $relRoot $sub; if (Test-Path $dir) { foreach ($file in (Get-ChildItem -Path $dir -Recurse -File)) { $entryName = $file.FullName.Substring($relRoot.Length + 1).Replace('\','/'); $ext = $file.Extension.ToLowerInvariant(); $lvl = if ($ext -eq '.exe' -or $ext -eq '.apk' -or $ext -eq '.zip') { [System.IO.Compression.CompressionLevel]::NoCompression } else { [System.IO.Compression.CompressionLevel]::Optimal }; $added = $false; for ($try = 0; $try -lt 6 -and -not $added; $try++) { try { $src = [System.IO.File]::Open($file.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)); try { $entry = $archive.CreateEntry($entryName, $lvl); $es = $entry.Open(); try { $src.CopyTo($es) } finally { $es.Dispose() }; $added = $true } finally { $src.Dispose() } } catch { Start-Sleep -Milliseconds 400 } }; if (-not $added) { if ($file.Name -eq 'SoilNailDesignSuite1.0-WebApp.exe') { Write-Host '[WARN] Skipped SoilNailDesignSuite1.0-WebApp.exe inside ZIP (blocked by Windows Defender/Antivirus); WebApp HTML/BAT/HTA + Desktop EXE + APK are included.' } else { throw ('Failed to add file to ZIP: ' + $file.FullName) } } } } }; $extras = @(@{ p = (Join-Path $relRoot 'README.txt'); n = 'README.txt' }, @{ p = (Join-Path $root 'LICENSE'); n = 'LICENSE' }, @{ p = (Join-Path $root 'README.md'); n = 'README.md' }, @{ p = (Join-Path $root 'README_FA.md'); n = 'README_FA.md' }); foreach ($ex in $extras) { if (Test-Path $ex.p) { $src = [System.IO.File]::Open($ex.p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)); try { $entry = $archive.CreateEntry($ex.n, [System.IO.Compression.CompressionLevel]::Optimal); $es = $entry.Open(); try { $src.CopyTo($es) } finally { $es.Dispose() }; } finally { $src.Dispose() } } } } finally { $archive.Dispose(); $fsOut.Dispose() }; Move-Item -Force $zipTmp $zipOut"
 
 echo.
 echo ==============================================================================
@@ -273,7 +263,9 @@ if exist "%DESKTOP_EXE_OUT%"                                   echo   [1] Window
 if exist "release\WebApp\SoilNail_Design_Suite_Offline.html" echo   [2] Web App Edition ^(Offline HTML / PWA^)      : release\WebApp\SoilNail_Design_Suite_Offline.html
 if exist "release\WebApp\SoilNailDesignSuite1.0-WebApp.exe"  echo       Web App Launcher EXE                       : release\WebApp\SoilNailDesignSuite1.0-WebApp.exe
 if exist "%APK_OUT%"                                           echo   [3] Android Mobile APK ^(ARM64-v8a^)             : %APK_OUT%
-if exist "release\SoilNailDesignSuite1.0-Complete-Package.zip" echo   [*] All-in-One Package ZIP ^(All 3 Inside^)     : release\SoilNailDesignSuite1.0-Complete-Package.zip
+if exist "release\SoilNailDesignSuite1.0-Complete-Package.zip" (
+    for %%F in ("release\SoilNailDesignSuite1.0-Complete-Package.zip") do echo   [*] All-in-One Package ZIP ^(All 3 Inside^)     : release\SoilNailDesignSuite1.0-Complete-Package.zip ^(%%~zF bytes^)
+)
 echo ==============================================================================
 
 if exist "release\SoilNailDesignSuite1.0-Complete-Package.zip" (

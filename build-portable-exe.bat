@@ -79,6 +79,7 @@ if "%CSC_EXE%"=="" (
 )
 
 set "OUT_EXE=release\SoilNailDesignSuite1.0.exe"
+taskkill /f /im "SoilNailDesignSuite1.0.exe" >nul 2>nul
 if exist "%OUT_EXE%" del /f /q "%OUT_EXE%" >nul 2>nul
 
 set "ICON_PARAM="
@@ -104,7 +105,7 @@ if exist "%OUT_EXE%" (
     echo.
     echo ======================================================================
     echo [SUCCESS] Built %~dp0%OUT_EXE%
-    echo           File size: %EXE_SIZE% bytes ^(100%% Self-Contained Portable^)
+    call echo           File size: %%EXE_SIZE%% bytes ^(100%%%% Self-Contained Portable^)
     echo ======================================================================
     if "%NO_PAUSE%"=="0" explorer /select,"%~dp0%OUT_EXE%" >nul 2>nul
 ) else (
