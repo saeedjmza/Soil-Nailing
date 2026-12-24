@@ -24,9 +24,7 @@ if not exist "release\WebApp" mkdir "release\WebApp"
 if not exist "release\WindowsApp" mkdir "release\WindowsApp"
 if not exist "release\Android" mkdir "release\Android"
 
-if not exist "build\icon.ico" (
-    if exist "public\favicon.ico" copy /y "public\favicon.ico" "build\icon.ico" >nul 2>nul
-)
+if exist "public\favicon.ico" copy /y "public\favicon.ico" "build\icon.ico" >nul 2>nul
 
 echo.
 echo ==============================================================================
@@ -156,7 +154,8 @@ if not exist "%DESKTOP_EXE_OUT%" (
         )
         if exist "node_modules\electron-builder" (
             echo [INFO] Building standalone Chromium desktop executable ^(Electron Portable x64^)...
-            call npx electron-builder --win portable --x64 --config electron-builder.json
+            set "CSC_IDENTITY_AUTO_DISCOVERY=false"
+            call npx --no-install electron-builder --win portable --x64 --config electron-builder.json --publish never
         )
     )
     if not exist "%DESKTOP_EXE_OUT%" if not "%DESKTOP_PREBUILT%"=="" if exist "%DESKTOP_PREBUILT%" (

@@ -1,7 +1,10 @@
 {
-  "name": "react-example",
+  "name": "soil-nail-design-suite",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "AASHTO LRFD (2020) & FHWA GEC-7 Soil Nail Design Suite",
+  "author": "Saeed Jamshidi Zadeh",
+  "main": "electron/main.cjs",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

@@ -44,19 +44,25 @@ jobs:
 
       - name: Build Browser-Independent Windows Desktop EXE (Electron Portable x64)
         shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           New-Item -ItemType Directory -Force -Path build, release\WindowsApp | Out-Null
-          if (-not (Test-Path "build\icon.ico") -and (Test-Path "public\favicon.ico")) {
+          if (Test-Path "public\favicon.ico") {
             Copy-Item "public\favicon.ico" "build\icon.ico" -Force
+          }
+          if (-not (Test-Path "dist\index.html")) {
+            throw "dist\index.html is missing before Electron packaging"
           }
           npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx electron-builder --win portable --x64 --config electron-builder.json
+          npx --no-install electron-builder --win portable --x64 --config electron-builder.json --publish never
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $desktopExe = "release\WindowsApp\SoilNailDesignSuite1.0-Desktop-x64.exe"
-          if (-not (Test-Path $desktopExe) -or (Get-Item $desktopExe).Length -lt 50000000) {
+          if (-not (Test-Path $desktopExe) -or (Get-Item $desktopExe).Length -lt 35000000) {
             throw "Desktop EXE missing or invalid: $desktopExe"
           }
+          Write-Host "Built $desktopExe ($((Get-Item $desktopExe).Length) bytes)"
 
       - name: Compile Lightweight WebApp Launcher EXE
         shell: pwsh

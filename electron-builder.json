@@ -2,6 +2,10 @@
   "appId": "com.geomechanics.soilnail",
   "productName": "SoilNailDesignSuite",
   "copyright": "Copyright © 2026 Saeed Jamshidi Zadeh (Apache-2.0)",
+  "npmRebuild": false,
+  "extraMetadata": {
+    "main": "electron/main.cjs"
+  },
   "compression": "maximum",
   "electronLanguages": ["en-US", "fa"],
   "directories": {
@@ -16,6 +20,7 @@
     "!dist/SoilNail_Design_Suite_Offline.html",
     "!dist/win-desktop-parts/**/*",
     "!dist/android-apk-parts/**/*",
+    "!node_modules/**/*",
     "electron/**/*",
     "build/icon.ico",
     "package.json"
