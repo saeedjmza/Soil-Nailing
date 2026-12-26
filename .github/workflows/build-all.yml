@@ -1,4 +1,4 @@
-name: Build & Release Windows EXE, WebApp, and Android ARMv8 APK
+name: Build & Release Android APK, Windows Offline WebApp, and Windows Portable EXE
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
           cat "$GITHUB_OUTPUT"
 
   build-windows:
-    name: Build Windows Standalone EXE & WebApp (v${{ needs.prepare-version.outputs.version }})
+    name: Build Windows Offline WebApp & Portable EXE (v${{ needs.prepare-version.outputs.version }})
     needs: [ prepare-version ]
     runs-on: windows-latest
     env:
@@ -72,68 +72,33 @@ jobs:
           npm install --include=optional --no-audit --no-fund --legacy-peer-deps
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build Web & Offline Single-File Editions
+      - name: Build Production Web Bundle & Pack Assets
         shell: pwsh
         run: |
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx vite build --config vite.singlefile.config.ts
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Force -Path release\WebApp | Out-Null
-          if (Test-Path "dist-singlefile\index.html") {
-            Copy-Item "dist-singlefile\index.html" "release\WebApp\SoilNail_Design_Suite_Offline-v$env:APP_VERSION.html" -Force
-            Remove-Item "dist-singlefile" -Recurse -Force -ErrorAction SilentlyContinue
-          }
+          Remove-Item "dist\win-desktop-parts","dist\android-apk-parts","dist\assets\aistudio" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "dist\*.apk","dist\*.exe","dist\*.zip","dist\SoilNail_Design_Suite_Offline*.html" -Force -ErrorAction SilentlyContinue
           node scripts/pack-assets.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build Browser-Independent Windows Desktop EXE (Electron Portable x64)
+      - name: Prepare Windows Signing Certificate
         shell: pwsh
         env:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          New-Item -ItemType Directory -Force -Path build, release\WindowsApp | Out-Null
-          if (Test-Path "public\favicon.ico") {
-            Copy-Item "public\favicon.ico" "build\icon.ico" -Force
-          }
-          if (-not (Test-Path "dist\index.html")) {
-            throw "dist\index.html is missing before Electron packaging"
-          }
-
-          $certPath = $null
           if ($env:WINDOWS_CERT_PFX_BASE64 -and $env:WINDOWS_CERT_PASSWORD) {
             $certPath = Join-Path $env:RUNNER_TEMP "soilnail-win-codesign.pfx"
             [System.IO.File]::WriteAllBytes($certPath, [System.Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
-            $env:WIN_CSC_LINK = $certPath
-            $env:WIN_CSC_KEY_PASSWORD = $env:WINDOWS_CERT_PASSWORD
-            $env:CSC_IDENTITY_AUTO_DISCOVERY = "true"
             Write-Host "[SIGN] Windows PFX signing certificate loaded."
           } else {
-            $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
-            Write-Host "[WARN] WINDOWS_CERT_PFX_BASE64 / WINDOWS_CERT_PASSWORD not set; building unsigned Windows EXE."
+            Write-Host "[WARN] WINDOWS_CERT_PFX_BASE64 / WINDOWS_CERT_PASSWORD not set; building unsigned Windows executables."
           }
 
-          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          $artifact = "SoilNailDesignSuite-v$env:APP_VERSION-Desktop-x64.exe"
-          npx --no-install electron-builder --win portable --x64 --config electron-builder.json --publish never `
-            "-c.extraMetadata.version=$env:APP_VERSION" `
-            "-c.win.artifactName=$artifact" `
-            "-c.portable.artifactName=$artifact"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          $desktopExe = "release\WindowsApp\$artifact"
-          if (-not (Test-Path $desktopExe) -or (Get-Item $desktopExe).Length -lt 35000000) {
-            throw "Desktop EXE missing or invalid: $desktopExe"
-          }
-          Write-Host "Built $desktopExe ($((Get-Item $desktopExe).Length) bytes)"
-
-      - name: Compile & Sign Lightweight WebApp Launcher EXE
+      - name: Build Windows Offline WebApp EXE
         shell: pwsh
         env:
-          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           New-Item -ItemType Directory -Force -Path build, release\WebApp | Out-Null
@@ -144,7 +109,7 @@ jobs:
           if (-not (Test-Path $csc)) {
             $csc = "${env:SystemRoot}\Microsoft.NET\Framework\v4.0.30319\csc.exe"
           }
-          $outExe = "release\WebApp\SoilNailDesignSuite-v$env:APP_VERSION-WebApp.exe"
+          $outExe = "release\WebApp\SoilNailDesignSuite-v$env:APP_VERSION-WebApp-Offline.exe"
           if (Test-Path "build\icon.ico") {
             & $csc /nologo /optimize+ /target:winexe /main:SoilNailDesignSuite.Program /win32icon:build\icon.ico /resource:resources\app_assets.bundle,SoilNailAssets /out:$outExe /r:System.dll scripts\SoilNailLauncher.cs
           }
@@ -155,7 +120,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path $outExe) -or (Get-Item $outExe).Length -lt 500000) {
-            throw "WebApp Launcher EXE failed to compile"
+            throw "Windows Offline WebApp EXE failed to compile"
           }
 
           $certPath = Join-Path $env:RUNNER_TEMP "soilnail-win-codesign.pfx"
@@ -165,10 +130,66 @@ jobs:
               & $signtool.FullName sign /f $certPath /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $outExe
               if ($LASTEXITCODE -ne 0) {
                 Write-Host "Retrying signtool without timestamp server..."
+                $global:LASTEXITCODE = 0
                 & $signtool.FullName sign /f $certPath /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 $outExe
+              }
+              if ($LASTEXITCODE -eq 0) {
+                Write-Host "[OK] Signed $outExe"
+              } else {
+                Write-Host "[WARN] signtool failed for $outExe (exit $LASTEXITCODE); continuing with unsigned binary."
+                $global:LASTEXITCODE = 0
               }
             }
           }
+
+          $mz = [System.IO.File]::ReadAllBytes($outExe)[0..1]
+          if ($mz[0] -ne 0x4D -or $mz[1] -ne 0x5A) {
+            throw "Invalid PE header in $outExe"
+          }
+          Write-Host "Built $outExe ($((Get-Item $outExe).Length) bytes)"
+
+      - name: Build Windows Portable Desktop EXE (Electron x64)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          New-Item -ItemType Directory -Force -Path build, release\WindowsApp | Out-Null
+          if (Test-Path "public\favicon.ico") {
+            Copy-Item "public\favicon.ico" "build\icon.ico" -Force
+          }
+          if (-not (Test-Path "dist\index.html")) {
+            throw "dist\index.html is missing before Electron packaging"
+          }
+
+          $certPath = Join-Path $env:RUNNER_TEMP "soilnail-win-codesign.pfx"
+          if ((Test-Path $certPath) -and $env:WINDOWS_CERT_PASSWORD) {
+            $env:WIN_CSC_LINK = $certPath
+            $env:WIN_CSC_KEY_PASSWORD = $env:WINDOWS_CERT_PASSWORD
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = "true"
+            Write-Host "[SIGN] Signing Windows Portable EXE with loaded PFX."
+          } else {
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+            Write-Host "[WARN] Building unsigned Windows Portable EXE."
+          }
+
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $artifact = "SoilNailDesignSuite-v$env:APP_VERSION-Portable-x64.exe"
+          npx --no-install electron-builder --win portable --x64 --config electron-builder.json --publish never `
+            "-c.win.artifactName=$artifact" `
+            "-c.portable.artifactName=$artifact"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $portableExe = "release\WindowsApp\$artifact"
+          if (-not (Test-Path $portableExe) -or (Get-Item $portableExe).Length -lt 35000000) {
+            throw "Windows Portable EXE missing or invalid: $portableExe"
+          }
+          $mz = [System.IO.File]::ReadAllBytes($portableExe)[0..1]
+          if ($mz[0] -ne 0x4D -or $mz[1] -ne 0x5A) {
+            throw "Invalid PE header in $portableExe"
+          }
+          Write-Host "Built $portableExe ($((Get-Item $portableExe).Length) bytes)"
 
       - name: Cleanup Temporary Windows Signing Certificate
         if: always()
@@ -177,14 +198,13 @@ jobs:
           $certPath = Join-Path $env:RUNNER_TEMP "soilnail-win-codesign.pfx"
           if (Test-Path $certPath) { Remove-Item $certPath -Force -ErrorAction SilentlyContinue }
 
-      - name: Upload Windows Desktop & WebApp Artifacts
+      - name: Upload Windows Executables
         uses: actions/upload-artifact@v6
         with:
-          name: SoilNailDesignSuite-Windows-And-WebApp
+          name: SoilNailDesignSuite-Windows-Executables
           path: |
-            release/WindowsApp/SoilNailDesignSuite-v*.exe
-            release/WebApp/SoilNail_Design_Suite_Offline-v*.html
-            release/WebApp/SoilNailDesignSuite-v*.exe
+            release/WebApp/SoilNailDesignSuite-v*-WebApp-Offline.exe
+            release/WindowsApp/SoilNailDesignSuite-v*-Portable-x64.exe
 
   build-android-apk:
     name: Build Signed Android ARMv8 APK (v${{ needs.prepare-version.outputs.version }})
@@ -235,17 +255,22 @@ jobs:
           EOF
           npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/core@^6 @capacitor/cli@^6 @capacitor/android@^6
           npx cap add android
+          npx cap copy android
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
           cp -f public/app-icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
           mkdir -p release/Android
 
           HAS_KEYSTORE=0
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-release.p12"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/android-release.p12"
+            if [ ! -s "$RUNNER_TEMP/android-release.p12" ]; then
+              echo "ERROR: Decoded Android keystore is empty!"
+              exit 1
+            fi
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/android-release.p12"
             export ANDROID_EFFECTIVE_KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
             HAS_KEYSTORE=1
-            echo "[SIGN] Android release keystore decoded ($ANDROID_STORE_TYPE)."
+            echo "[SIGN] Android release keystore decoded ($ANDROID_STORE_TYPE, $(wc -c < "$RUNNER_TEMP/android-release.p12") bytes)."
           else
             echo "[WARN] Android signing secrets not configured; falling back to debug APK."
           fi
@@ -310,66 +335,50 @@ jobs:
           name: SoilNailDesignSuite-Android-ARMv8-APK
           path: release/Android/SoilNailDesignSuite-v*.apk
 
-  package-release:
-    name: Bundle & Publish Release v${{ needs.prepare-version.outputs.version }}
+  publish-release:
+    name: Publish Release v${{ needs.prepare-version.outputs.version }} (3 Files Only)
     needs: [ prepare-version, build-windows, build-android-apk ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       APP_VERSION: ${{ needs.prepare-version.outputs.version }}
-      RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v6
-
-      - name: Download Windows & WebApp Artifacts
+      - name: Download Windows Executables
         uses: actions/download-artifact@v7
         with:
-          name: SoilNailDesignSuite-Windows-And-WebApp
-          path: pkg
+          name: SoilNailDesignSuite-Windows-Executables
+          path: staging/windows
 
       - name: Download Android APK Artifact
         uses: actions/download-artifact@v7
         with:
           name: SoilNailDesignSuite-Android-ARMv8-APK
-          path: pkg/Android
+          path: staging/android
 
-      - name: Create Unified Complete Package ZIP
+      - name: Collect Only the 3 Release Files
         run: |
-          cp LICENSE README.md README_FA.md pkg/
-          mkdir -p pkg/Screenshots release
-          if [ -d docs/images ]; then
-            cp -r docs/images/* pkg/Screenshots/ || true
-          fi
-          cat << EOF > pkg/README.txt
-          ========================================================================
-          Soil Nail Wall Design Suite v${APP_VERSION} (AASHTO LRFD 2020 & FHWA GEC-7)
-          Package ID: ir.zavareh.soilnail
-          License: Apache-2.0
-          ========================================================================
-          1. Windows Standalone Desktop Edition (No Browser Needed):
-             Run: WindowsApp/SoilNailDesignSuite-v${APP_VERSION}-Desktop-x64.exe
+          rm -rf release
+          mkdir -p release
+          APK_FILE=$(find staging/android -type f -name "SoilNailDesignSuite-v${APP_VERSION}-arm64-v8a.apk" | head -n 1)
+          WEB_EXE=$(find staging/windows -type f -name "SoilNailDesignSuite-v${APP_VERSION}-WebApp-Offline.exe" | head -n 1)
+          PORT_EXE=$(find staging/windows -type f -name "SoilNailDesignSuite-v${APP_VERSION}-Portable-x64.exe" | head -n 1)
 
-          2. Web App Edition (100% Offline Single-File HTML):
-             Open: WebApp/SoilNail_Design_Suite_Offline-v${APP_VERSION}.html
+          if [ -z "$APK_FILE" ] || [ ! -s "$APK_FILE" ]; then echo "ERROR: Missing Android APK"; find staging -maxdepth 4; exit 1; fi
+          if [ -z "$WEB_EXE" ] || [ ! -s "$WEB_EXE" ]; then echo "ERROR: Missing Windows Offline WebApp EXE"; find staging -maxdepth 4; exit 1; fi
+          if [ -z "$PORT_EXE" ] || [ ! -s "$PORT_EXE" ]; then echo "ERROR: Missing Windows Portable EXE"; find staging -maxdepth 4; exit 1; fi
 
-          3. Android Edition (ARM64-v8a):
-             Install: Android/SoilNailDesignSuite-v${APP_VERSION}-arm64-v8a.apk
-          ========================================================================
-          EOF
+          cp "$APK_FILE" "release/SoilNailDesignSuite-v${APP_VERSION}-arm64-v8a.apk"
+          cp "$WEB_EXE" "release/SoilNailDesignSuite-v${APP_VERSION}-WebApp-Offline.exe"
+          cp "$PORT_EXE" "release/SoilNailDesignSuite-v${APP_VERSION}-Portable-x64.exe"
 
-          cp pkg/WindowsApp/SoilNailDesignSuite-v${APP_VERSION}-Desktop-x64.exe release/
-          cp pkg/Android/SoilNailDesignSuite-v${APP_VERSION}-arm64-v8a.apk release/
-          cp pkg/WebApp/SoilNail_Design_Suite_Offline-v${APP_VERSION}.html release/
-          (cd pkg && zip -r "../release/SoilNailDesignSuite-v${APP_VERSION}-Complete-Package.zip" .)
+          echo "=== FINAL RELEASE FILES (EXPECT EXACTLY 3) ==="
           ls -lh release/
-
-      - name: Upload Unified Complete Package Artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: SoilNailDesignSuite-Complete-Package
-          path: release/SoilNailDesignSuite-v*.zip
+          COUNT=$(find release -maxdepth 1 -type f | wc -l)
+          if [ "$COUNT" -ne 3 ]; then
+            echo "ERROR: Expected exactly 3 release files, found $COUNT"
+            exit 1
+          fi
 
       - name: Publish New GitHub Release Automatically
         if: github.event_name != 'pull_request'
@@ -381,7 +390,6 @@ jobs:
           generate_release_notes: true
           make_latest: 'true'
           files: |
-            release/SoilNailDesignSuite-v*.exe
             release/SoilNailDesignSuite-v*.apk
-            release/SoilNail_Design_Suite_Offline-v*.html
-            release/SoilNailDesignSuite-v*.zip
+            release/SoilNailDesignSuite-v*-WebApp-Offline.exe
+            release/SoilNailDesignSuite-v*-Portable-x64.exe

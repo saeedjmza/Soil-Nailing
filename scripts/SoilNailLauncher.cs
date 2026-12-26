@@ -21,6 +21,7 @@ namespace SoilNailDesignSuite
         private static DateTime _lastActivity = DateTime.UtcNow;
         private static DateTime _startTime = DateTime.UtcNow;
         private static string _dataRoot;
+        private static string _lastLoadError = "";
         private static readonly object _storageLock = new object();
         private static readonly Dictionary<string, byte[]> _memoryFiles = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
@@ -67,9 +68,10 @@ namespace SoilNailDesignSuite
 
             if (!loaded || !_memoryFiles.ContainsKey("index.html"))
             {
+                string detail = string.IsNullOrEmpty(_lastLoadError) ? "" : ("\n\nDetails: " + _lastLoadError);
                 ShowError(
-                    "Application assets could not be extracted from the executable.\n\nPlease ensure SoilNailDesignSuite1.0.exe is intact and not corrupted.",
-                    "Soil Nail Design Suite 1.0 - Startup Error"
+                    "Application assets could not be extracted from the executable.\n\nPlease ensure the offline web app executable is intact and not corrupted." + detail,
+                    "Soil Nail Design Suite - Startup Error"
                 );
                 return 1;
             }
@@ -224,8 +226,9 @@ namespace SoilNailDesignSuite
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                _lastLoadError = ex.Message;
                 return false;
             }
         }
@@ -547,6 +550,7 @@ namespace SoilNailDesignSuite
                 case ".mjs": return "application/javascript; charset=utf-8";
                 case ".css": return "text/css; charset=utf-8";
                 case ".json": return "application/json; charset=utf-8";
+                case ".webmanifest": return "application/manifest+json; charset=utf-8";
                 case ".svg": return "image/svg+xml";
                 case ".png": return "image/png";
                 case ".jpg":

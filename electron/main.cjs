@@ -105,8 +105,10 @@ function startLocalServer(distDir, dataDir) {
         }
 
         const relPath = pathname.replace(/^\/+/, '') || 'index.html';
-        const resolved = path.resolve(distDir, relPath);
-        if (!resolved.startsWith(path.resolve(distDir))) {
+        const rootDir = path.resolve(distDir);
+        const resolved = path.resolve(rootDir, relPath);
+        const relativeToRoot = path.relative(rootDir, resolved);
+        if (relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
           res.writeHead(403);
           res.end('Forbidden');
           return;
@@ -168,11 +170,18 @@ function startLocalServer(distDir, dataDir) {
   });
 }
 
+function getAppRoot() {
+  return app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
+}
+
 function getWindowIcon() {
+  const appRoot = getAppRoot();
   const candidates = [
+    path.join(appRoot, 'build/icon.ico'),
+    path.join(appRoot, 'dist/favicon.ico'),
+    path.join(appRoot, 'dist/app-icon.png'),
     path.join(__dirname, '../build/icon.ico'),
     path.join(__dirname, '../public/app-icon.png'),
-    path.join(__dirname, '../dist/app-icon.png'),
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -180,8 +189,22 @@ function getWindowIcon() {
   return undefined;
 }
 
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!mainWindow.isVisible()) {
+    mainWindow.maximize();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
 async function createWindow() {
-  const distDir = path.join(__dirname, '../dist');
+  const appRoot = getAppRoot();
+  const distCandidates = [
+    path.join(appRoot, 'dist'),
+    path.join(__dirname, '../dist'),
+  ];
+  const distDir = distCandidates.find((d) => fs.existsSync(path.join(d, 'index.html'))) || distCandidates[0];
   const distIndex = path.join(distDir, 'index.html');
   const dataDir = resolveDataDir();
 
@@ -212,17 +235,53 @@ async function createWindow() {
     return { action: 'deny' };
   });
 
-  if (fs.existsSync(distIndex)) {
-    const port = await startLocalServer(distDir, dataDir);
-    await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
-  } else {
-    await mainWindow.loadURL('http://localhost:3000');
-  }
-
+  // Register listeners BEFORE loadURL so ready-to-show can never be missed
   mainWindow.once('ready-to-show', () => {
-    mainWindow.maximize();
-    mainWindow.show();
+    showMainWindow();
   });
+
+  // Safety fallback in case ready-to-show is delayed or skipped on certain GPU drivers
+  const showFallbackTimer = setTimeout(() => {
+    showMainWindow();
+  }, 2500);
+
+  mainWindow.once('show', () => {
+    clearTimeout(showFallbackTimer);
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame) return;
+    showMainWindow();
+    dialog.showErrorBox(
+      'Soil Nail Design Suite - Load Error',
+      `Failed to load application page.\nURL: ${validatedURL}\nError (${errorCode}): ${errorDescription}`
+    );
+  });
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    dialog.showErrorBox(
+      'Soil Nail Design Suite - Renderer Error',
+      `The display process stopped unexpectedly (${details.reason}).\nPlease restart the application.`
+    );
+  });
+
+  try {
+    if (fs.existsSync(distIndex)) {
+      const port = await startLocalServer(distDir, dataDir);
+      await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+    } else if (!app.isPackaged) {
+      await mainWindow.loadURL('http://localhost:3000');
+    } else {
+      throw new Error(`Bundled application files not found at:\n${distIndex}`);
+    }
+  } catch (err) {
+    clearTimeout(showFallbackTimer);
+    showMainWindow();
+    dialog.showErrorBox(
+      'Soil Nail Design Suite - Startup Error',
+      `Unable to start the standalone desktop application:\n\n${err && err.stack ? err.stack : String(err)}`
+    );
+  }
 
   const menuTemplate = [
     {
@@ -335,19 +394,58 @@ async function createWindow() {
   });
 }
 
+function stopLocalServer() {
+  if (localServer) {
+    try {
+      localServer.close();
+    } catch {
+      // ignore
+    }
+    localServer = null;
+  }
+}
+
+process.on('uncaughtException', (err) => {
+  try {
+    dialog.showErrorBox(
+      'Soil Nail Design Suite - Unexpected Error',
+      err && err.stack ? err.stack : String(err)
+    );
+  } catch {
+    // ignore
+  }
+});
+
+process.on('unhandledRejection', (reason) => {
+  try {
+    dialog.showErrorBox(
+      'Soil Nail Design Suite - Startup Error',
+      reason && reason.stack ? reason.stack : String(reason)
+    );
+  } catch {
+    // ignore
+  }
+});
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      if (!mainWindow.isVisible()) mainWindow.show();
       mainWindow.focus();
     }
   });
 
   app.whenReady().then(() => {
-    createWindow();
+    createWindow().catch((err) => {
+      dialog.showErrorBox(
+        'Soil Nail Design Suite - Fatal Startup Error',
+        err && err.stack ? err.stack : String(err)
+      );
+    });
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -356,15 +454,12 @@ if (!gotLock) {
     });
   });
 
+  app.on('before-quit', () => {
+    stopLocalServer();
+  });
+
   app.on('window-all-closed', () => {
-    if (localServer) {
-      try {
-        localServer.close();
-      } catch {
-        // ignore
-      }
-      localServer = null;
-    }
+    stopLocalServer();
     if (process.platform !== 'darwin') {
       app.quit();
     }

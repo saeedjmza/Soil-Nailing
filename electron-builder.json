@@ -6,7 +6,8 @@
   "extraMetadata": {
     "main": "electron/main.cjs"
   },
-  "compression": "maximum",
+  "asar": true,
+  "compression": "normal",
   "electronLanguages": ["en-US", "fa"],
   "directories": {
     "output": "release/WindowsApp",
@@ -17,7 +18,7 @@
     "!dist/**/*.apk",
     "!dist/**/*.exe",
     "!dist/**/*.zip",
-    "!dist/SoilNail_Design_Suite_Offline.html",
+    "!dist/SoilNail_Design_Suite_Offline*.html",
     "!dist/win-desktop-parts/**/*",
     "!dist/android-apk-parts/**/*",
     "!node_modules/**/*",
@@ -34,9 +35,9 @@
         "arch": ["x64"]
       }
     ],
-    "artifactName": "SoilNailDesignSuite1.0-Desktop-${arch}.${ext}"
+    "artifactName": "SoilNailDesignSuite-v${version}-Portable-${arch}.${ext}"
   },
   "portable": {
-    "artifactName": "SoilNailDesignSuite1.0-Desktop-${arch}.exe"
+    "artifactName": "SoilNailDesignSuite-v${version}-Portable-${arch}.exe"
   }
 }
