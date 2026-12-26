@@ -9,6 +9,7 @@ import { downloadSndaFile, parseSndaFile } from '../utils/sndaFile';
 import { AppLogo } from './common/AppLogo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { GuidanceTabId } from './GuidanceModal';
+import { APP_VERSION } from '../constants/appInfo';
 import {
   FileText,
   FilePlus,
@@ -241,7 +242,7 @@ export const DesktopHeader: React.FC<Props> = ({
                   {isFa ? 'طراحی نیلینگ خاک' : 'Soil Nail Suite'}
                 </span>
                 <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-[10px] font-bold shrink-0">
-                  v1.0 LRFD
+                  v{APP_VERSION} LRFD
                 </span>
               </div>
             </div>
@@ -505,21 +506,21 @@ export const DesktopHeader: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleSaveSnda}
-                className="h-7 px-2 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={isFa ? 'ذخیره فایل پروژه *.SNDA (Ctrl+S)' : 'Save *.SNDA (Ctrl+S)'}
+                className="h-7 px-2 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+                title={isFa ? 'ذخیره فایل پروژه *.SNDA (Ctrl+S)' : 'Save Project File *.SNDA (Ctrl+S)'}
               >
                 <Save className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline">{t.navSave}</span>
+                <span className="hidden xl:inline">{isFa ? 'ذخیره' : 'Save'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={triggerOpenFile}
-                className="h-7 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/35 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-                title={isFa ? 'باز کردن فایل *.SNDA (Ctrl+O)' : 'Open *.SNDA (Ctrl+O)'}
+                className="h-7 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/35 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+                title={isFa ? 'باز کردن فایل پروژه *.SNDA (Ctrl+O)' : 'Open Project File *.SNDA (Ctrl+O)'}
               >
                 <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline">{t.navOpen}</span>
+                <span className="hidden xl:inline">{isFa ? 'باز کردن' : 'Open'}</span>
               </button>
 
               <button

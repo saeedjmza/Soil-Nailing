@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { APP_ID, APP_VERSION } from '../constants/appInfo';
 
 export const OFFICIAL_ANDROID_URL =
   'https://ais-pre-ngd2bk2rvmsm7bvtk2evdd-655471265608.europe-west2.run.app';
@@ -149,8 +150,8 @@ export async function buildOrFetchAndroidApk(
 
   const payload = {
     additionalTrustedOrigins: [],
-    appVersion: '1.0.0.0',
-    appVersionCode: 1,
+    appVersion: `${APP_VERSION}.0`,
+    appVersionCode: 100,
     backgroundColor: '#090d16',
     display: 'standalone',
     enableNotifications: false,
@@ -171,7 +172,7 @@ export async function buildOrFetchAndroidApk(
     navigationDividerColor: '#090d16',
     navigationDividerColorDark: '#090d16',
     orientation: 'any',
-    packageId: 'com.geomechanics.soilnail',
+    packageId: APP_ID,
     pwaUrl: `${origin}/`,
     shortcuts: [],
     signingMode: 'new',

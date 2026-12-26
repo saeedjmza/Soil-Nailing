@@ -5,6 +5,7 @@ import React from 'react';
 import { Language } from '../types/nailing';
 import { DeveloperProfileSection } from './DeveloperProfileSection';
 import { AppLogo } from './common/AppLogo';
+import { APP_ID, APP_VERSION } from '../constants/appInfo';
 import {
   Info,
   ShieldCheck,
@@ -86,7 +87,10 @@ export const AboutModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono text-[11px] font-bold flex items-center gap-1.5">
                   <Cpu className="w-3.5 h-3.5" />
-                  <span>v1.0</span>
+                  <span>v{APP_VERSION}</span>
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono text-[10px]" dir="ltr">
+                  {APP_ID}
                 </span>
               </div>
             </div>
@@ -127,7 +131,7 @@ export const AboutModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
           <DeveloperProfileSection
             lang={lang}
             variant="full"
-            appVersion="1.0"
+            appVersion={APP_VERSION}
           />
         </div>
 

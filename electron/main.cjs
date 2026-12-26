@@ -313,9 +313,10 @@ async function createWindow() {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
               title: 'Soil Nail Wall Design Suite',
-              message: 'Soil Nail Wall Design Suite - Standalone Windows Desktop Edition\nVersion 1.0.0 (Browser-Independent Portable)',
+              message: `Soil Nail Wall Design Suite - Standalone Windows Desktop Edition\nVersion ${app.getVersion()} (Browser-Independent Portable)`,
               detail:
                 'Complies with AASHTO LRFD Bridge Design Specifications (9th Ed., 2020) and FHWA-NHI-14-007 (GEC-7).\n' +
+                'Package ID: ir.zavareh.soilnail\n' +
                 'Powered by an embedded Chromium runtime. Runs 100% offline with zero external browser dependencies.\n' +
                 `Portable Data Directory: ${dataDir}`,
               buttons: ['OK'],

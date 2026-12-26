@@ -108,7 +108,7 @@ echo [3/4] Configuring Capacitor Android project ^(ARMv8 / arm64-v8a^)...
 if not exist "capacitor.config.json" (
     > capacitor.config.json (
         echo {
-        echo   "appId": "com.geomechanics.soilnail",
+        echo   "appId": "ir.zavareh.soilnail",
         echo   "appName": "Soil Nail Design Suite",
         echo   "webDir": "dist",
         echo   "bundledWebRuntime": false

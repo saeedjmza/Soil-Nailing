@@ -8,6 +8,7 @@ import { DesignState, FullCalculationResults, Language } from '../types/nailing'
 import { DEFAULT_SYSTEM_SPECS, localizeDesignMetadata } from '../constants/standardsData';
 import { DEFAULT_DEVELOPER_PROFILE, DEFAULT_DEVELOPER_GITHUB } from './DeveloperProfileSection';
 import { TRANSLATIONS } from '../utils/translations';
+import { APP_VERSION } from '../constants/appInfo';
 import {
   FileText,
   Printer,
@@ -1235,7 +1236,7 @@ export const ReportModal: React.FC<Props> = ({
                     className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800 border border-slate-300"
                     dir="ltr"
                   >
-                    Soil Nail Design Suite • v1.0 (LRFD)
+                    Soil Nail Design Suite • v{APP_VERSION} (LRFD)
                   </span>
                 </div>
 

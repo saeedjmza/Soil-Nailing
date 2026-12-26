@@ -4,7 +4,8 @@
 
 **Bilingual (English / Persian) LRFD Internal Design, Facing Check, Corrosion Assessment, and Engineering Calculation Booklet Generator for Soil Nail Walls**
 
-[![Version](https://img.shields.io/badge/version-1.0-blue.svg)](#download-and-releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#download-and-releases)
+[![Package ID](https://img.shields.io/badge/package-ir.zavareh.soilnail-0f766e.svg)](#download-and-releases)
 [![Standards](https://img.shields.io/badge/standards-AASHTO%20LRFD%202020%20%7C%20FHWA--NHI--14--007-indigo.svg)](#calculation-methods-and-engineering-references)
 [![Validation Status](https://img.shields.io/badge/verification-Pending%20Independent%20Benchmarks-amber.svg)](#verification-and-validation-status)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
@@ -17,7 +18,7 @@
 
 ## Project Purpose and Intended Users
 
-**AASHTO & FHWA Soil Nail Design Suite** (`SoilNailDesignSuite`, v1.0) is a free, open-source engineering application designed for **Iranian and international geotechnical engineers, structural designers, and civil engineering reviewers** working on soil nail walls and anchored excavations.
+**AASHTO & FHWA Soil Nail Design Suite** (`SoilNailDesignSuite`, `v1.0.0`, Package ID: `ir.zavareh.soilnail`) is a free, open-source engineering application designed for **Iranian and international geotechnical engineers, structural designers, and civil engineering reviewers** working on soil nail walls and anchored excavations.
 
 The application implements the **internal LRFD strength-limit-state component checks**, **preliminary system sizing estimates**, **temporary and permanent shotcrete/concrete facing checks**, **AASHTO electrochemical soil aggressiveness and corrosion protection classification**, **interactive parametric SVG engineering cross-sections**, and **bilingual (Persian RTL / English LTR) calculation booklets** based on:
 - **AASHTO LRFD Bridge Design Specifications (9th Edition, 2020)** — Section 11.12, Section 11.5.7, Table 3.4.1-2
@@ -46,7 +47,7 @@ The application implements the **internal LRFD strength-limit-state component ch
 
 ---
 
-## Screenshots (English Interface — v1.0)
+## Screenshots — Windows Desktop (English Interface — v1.0.0)
 
 ### 1. Project Information & Booklet Header (`1. Project Info`)
 ![Project Information and Booklet Metadata](docs/images/00-project-info.png)
@@ -65,6 +66,29 @@ The application implements the **internal LRFD strength-limit-state component ch
 
 ### 6. Integrated Help — Step-by-Step Guide, Theory, References & Glossary (`Help`)
 ![Integrated Help Modal with Step-by-Step Guide, Standards References, and Glossary](docs/images/05-help-guide-and-references.png)
+
+### 7. About Dialog — Synced Version (`v1.0.0`) & Package ID (`ir.zavareh.soilnail`)
+![About Dialog showing v1.0.0 and ir.zavareh.soilnail](docs/images/06-windows-about-version.png)
+
+---
+
+## Screenshots — Android Mobile App (`ir.zavareh.soilnail` — v1.0.0)
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/android/android-01-project-info.png" alt="Android Project Info" width="240"/><br/><sub><b>1. Project Info</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/android/android-02-system-specs.png" alt="Android Nailing System" width="240"/><br/><sub><b>2. Nailing System</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/android/android-03-design-modules.png" alt="Android LRFD Design" width="240"/><br/><sub><b>3. Design Modules</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
+      <img src="docs/images/android/android-04-cad-drawing.png" alt="Android Interactive CAD" width="240"/>
+      &nbsp;&nbsp;&nbsp;&nbsp;
+      <img src="docs/images/android/android-05-report-dashboard.png" alt="Android Report Dashboard" width="240"/>
+      <br/><sub><b>4. Interactive CAD Cross-Sections</b> &nbsp;•&nbsp; <b>5. Report &amp; Supervision Dashboard</b></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -196,8 +220,10 @@ This software is licensed under the **Apache License, Version 2.0** (`Apache-2.0
 ## Download and Releases
 
 - **Source Repository:** https://github.com/saeedjmza/Soil-Nailing
-- **GitHub Releases (APK / Windows EXE):** https://github.com/saeedjmza/Soil-Nailing/releases
-- **Build Locally:** Run `build-portable-exe.bat` (Windows `.exe`), `build-apk.bat` (Android `.apk`), or `npm run build` (Web PWA). *(Release binary publication dates and live demo URL status require confirmation on GitHub Releases.)*
+- **GitHub Releases (Signed APK / Windows EXE / Complete ZIP):** https://github.com/saeedjmza/Soil-Nailing/releases
+- **Package ID:** `ir.zavareh.soilnail`
+- **Automated Versioning & Signing:** Every GitHub Actions build automatically increments the release version with `0–9` digit rollover starting at `1.0.0` (`1.0.9` → `1.1.0`, `1.9.9` → `2.0.0`), syncs the version into the UI, Windows EXE, and Android APK (`versionCode = major*100 + minor*10 + patch`), signs release artifacts when GitHub Secrets are configured, and publishes a new GitHub Release.
+- **Build Locally:** Run `build-portable-exe.bat` (Windows `.exe`), `build-apk.bat` (Android `.apk`), or `npm run build` (Web PWA).
 
 ---
 

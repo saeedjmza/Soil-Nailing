@@ -6,7 +6,8 @@
 
 **نرم‌افزار دوزبانه (فارسی / انگلیسی) برای طراحی اجزای داخلی، کنترل رویه شاتکریت و بتن، ارزیابی خوردگی خاک و تولید دفترچه محاسبات فنی سیستم نیلینگ (Soil Nailing)**
 
-[![Version](https://img.shields.io/badge/version-1.0-blue.svg)](#دانلود-و-نسخه‌های-انتشار)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#دانلود-و-نسخه‌های-انتشار)
+[![Package ID](https://img.shields.io/badge/package-ir.zavareh.soilnail-0f766e.svg)](#دانلود-و-نسخه‌های-انتشار)
 [![Standards](https://img.shields.io/badge/standards-AASHTO%20LRFD%202020%20%7C%20FHWA--NHI--14--007-indigo.svg)](#روش‌های-محاسباتی-و-مراجع-مهندسی)
 [![Validation Status](https://img.shields.io/badge/verification-Pending%20Independent%20Benchmarks-amber.svg)](#وضعیت-راستی‌آزمایی-و-اعتبارسنجی)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
@@ -19,7 +20,7 @@
 
 ## هدف پروژه و مخاطبان
 
-**سامانه جامع طراحی سیستم میخ‌کوبی (AASHTO & FHWA Soil Nail Design Suite - نسخه ۱.۰)** یک نرم‌افزار مهندسی رایگان و متن‌باز است که برای **مهندسان ژئوتکنیک، طراحان سازه، مهندسان مشاور و کنترل‌کنندگان طرح‌های گودبرداری و پایدارسازی شیروانی در ایران و سایر کشورها** توسعه یافته است.
+**سامانه جامع طراحی سیستم میخ‌کوبی (AASHTO & FHWA Soil Nail Design Suite - نسخه `v1.0.0`، شناسه پکیج: `ir.zavareh.soilnail`)** یک نرم‌افزار مهندسی رایگان و متن‌باز است که برای **مهندسان ژئوتکنیک، طراحان سازه، مهندسان مشاور و کنترل‌کنندگان طرح‌های گودبرداری و پایدارسازی شیروانی در ایران و سایر کشورها** توسعه یافته است.
 
 این سامانه کنترل‌های طراحی **حالات حدی مقاومت (LRFD)** برای اجزای داخلی سیستم نیلینگ، **برآورد اولیه ابعاد سیستم**، **کنترل پوشش موقت شاتکریت و رویه بتنی دائم**، **ارزیابی الکتروشیمیایی خورندگی خاک و سیستم حفاظت خوردگی**، **نقشه‌های اجرایی تعاملی SVG** و **دفترچه محاسبات دوزبانه (فارسی راست‌به‌چپ / انگلیسی چپ‌به‌راست)** را بر اساس مراجع زیر پیاده‌سازی می‌کند:
 - **AASHTO LRFD Bridge Design Specifications (9th Edition, 2020)** — بخش‌های 11.12، 11.5.7 و جدول 3.4.1-2
@@ -48,7 +49,7 @@
 
 ---
 
-## تصاویر محیط نرم‌افزار (نسخه انگلیسی — v1.0)
+## تصاویر محیط نرم‌افزار — نسخه دسکتاپ ویندوز (v1.0.0)
 
 ### ۱. مشخصات پروژه و سربرگ دفترچه (`1. Project Info`)
 ![Project Information and Booklet Metadata](docs/images/00-project-info.png)
@@ -67,6 +68,29 @@
 
 ### ۶. راهنمای جامع، مبانی و مراجع آیین‌نامه‌ای (`Help`)
 ![Integrated Help Modal with Step-by-Step Guide, Standards References, and Glossary](docs/images/05-help-guide-and-references.png)
+
+### ۷. پنجره درباره نرم‌افزار — نسخه همگام‌سازی‌شده (`v1.0.0`) و شناسه پکیج (`ir.zavareh.soilnail`)
+![About Dialog showing v1.0.0 and ir.zavareh.soilnail](docs/images/06-windows-about-version.png)
+
+---
+
+## تصاویر محیط نرم‌افزار — نسخه موبایل اندروید (`ir.zavareh.soilnail` — v1.0.0)
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/android/android-01-project-info.png" alt="Android Project Info" width="240"/><br/><sub><b>۱. مشخصات پروژه</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/android/android-02-system-specs.png" alt="Android Nailing System" width="240"/><br/><sub><b>۲. مشخصات سیستم نیلینگ</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/android/android-03-design-modules.png" alt="Android LRFD Design" width="240"/><br/><sub><b>۳. ماژول‌های طراحی</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
+      <img src="docs/images/android/android-04-cad-drawing.png" alt="Android Interactive CAD" width="240"/>
+      &nbsp;&nbsp;&nbsp;&nbsp;
+      <img src="docs/images/android/android-05-report-dashboard.png" alt="Android Report Dashboard" width="240"/>
+      <br/><sub><b>۴. نقشه‌های CAD تعاملی</b> &nbsp;•&nbsp; <b>۵. داشبورد و دفترچه محاسبات</b></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -200,8 +224,10 @@ npm run preview
 ## دانلود و نسخه‌های انتشار
 
 - **مخزن کد منبع:** https://github.com/saeedjmza/Soil-Nailing
-- **صفحه انتشار فایل‌های نصبی (EXE / APK):** https://github.com/saeedjmza/Soil-Nailing/releases
-- **ساخت محلی:** اجرای `build-portable-exe.bat` برای ویندوز، `build-apk.bat` برای اندروید یا `npm run build` برای نسخه وب. *(تاریخ انتشار رسمی فایل‌های باینری و وضعیت آدرس پیش‌نمایش آنلاین نیازمند تأیید است.)*
+- **صفحه انتشار فایل‌های نصبی و امضاشده (EXE / APK / ZIP کامل):** https://github.com/saeedjmza/Soil-Nailing/releases
+- **شناسه پکیج:** `ir.zavareh.soilnail`
+- **نسخه‌گذاری و امضای خودکار در GitHub Actions:** با هر بار اجرای گردش‌کار ساخت، شماره نسخه به‌صورت خودکار با گردش `۰ تا ۹` از `1.0.0` افزایش می‌یابد (`1.0.9` ← `1.1.0` و `1.9.9` ← `2.0.0`)، در رابط کاربری، نسخه ویندوز و نسخه اندروید (`versionCode = major*100 + minor*10 + patch`) همگام‌سازی می‌شود، در صورت تعریف GitHub Secrets فایل‌ها با امضای شخصی امضا می‌گردند و یک Release جدید ساخته می‌شود.
+- **ساخت محلی:** اجرای `build-portable-exe.bat` برای ویندوز، `build-apk.bat` برای اندروید یا `npm run build` برای نسخه وب.
 
 ---
 

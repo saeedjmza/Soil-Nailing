@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { Language } from '../types/nailing';
+import { APP_ID, APP_VERSION } from '../constants/appInfo';
 
 export { OFFICIAL_ANDROID_URL };
 
@@ -111,7 +112,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
               <h3 className="text-sm sm:text-base font-bold text-slate-100 flex flex-wrap items-center gap-2">
                 <span>{isFa ? 'اپلیکیشن اندروید و نصب موبایل (ARM64 APK)' : 'Android App & Mobile Installation (ARM64 APK)'}</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono">
-                  Android 6 - 15 / iOS
+                  v{APP_VERSION} • {APP_ID}
                 </span>
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">

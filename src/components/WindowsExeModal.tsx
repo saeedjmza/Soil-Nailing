@@ -12,6 +12,7 @@ import { Language } from '../types/nailing';
 import { AppLogo } from './common/AppLogo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { buildOrFetchAndroidApk } from '../utils/apkBuilder';
+import { APP_VERSION } from '../constants/appInfo';
 import {
   X,
   Monitor,
@@ -199,7 +200,7 @@ export const WindowsExeModal: React.FC<Props> = ({ isOpen, onClose, lang }) => {
       const zip = new JSZip();
 
       const batContent = `@echo off
-title Soil Nail Wall Design Suite v1.0 - Web App Launcher
+title Soil Nail Wall Design Suite v${APP_VERSION} - Web App Launcher
 cd /d "%~dp0"
 if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" (
     start "" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" --app="file:///%~dp0SoilNail_Design_Suite_Offline.html" --window-size=1440,900
@@ -233,7 +234,7 @@ Set WshShell = Nothing
 </html>`;
 
       const readmeTxt = `========================================================================
-Soil Nail Wall Design Suite v1.0 (AASHTO LRFD 2020 & FHWA GEC-7)
+Soil Nail Wall Design Suite v${APP_VERSION} (AASHTO LRFD 2020 & FHWA GEC-7)
 Open-Source License: Apache-2.0
 ========================================================================
 All 3 ready-to-use editions are included in this package:
