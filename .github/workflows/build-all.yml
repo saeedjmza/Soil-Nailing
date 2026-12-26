@@ -262,19 +262,22 @@ jobs:
               c = c.replace(/defaultConfig\s*\{/, "defaultConfig {\n        ndk { abiFilters \x27arm64-v8a\x27 }");
             }
             if (process.env.ANDROID_KEYSTORE_PATH) {
-              const signingBlock = `
-    signingConfigs {
-        release {
-            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-            storeType System.getenv("ANDROID_STORE_TYPE") ?: "PKCS12"
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_EFFECTIVE_KEY_PASS")
-        }
-    }
-`;
-              c = c.replace(/buildTypes\s*\{([\s\S]*?)release\s*\{/, "buildTypes {$1release {\n            signingConfig signingConfigs.release");
-              c = c.replace(/buildTypes\s*\{/, signingBlock + "\n    buildTypes {");
+              const signingBlock = [
+                "    signingConfigs {",
+                "        release {",
+                "            storeFile file(System.getenv(\"ANDROID_KEYSTORE_PATH\"))",
+                "            storeType System.getenv(\"ANDROID_STORE_TYPE\") ?: \"PKCS12\"",
+                "            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")",
+                "            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")",
+                "            keyPassword System.getenv(\"ANDROID_EFFECTIVE_KEY_PASS\")",
+                "        }",
+                "    }",
+                ""
+              ].join("\n");
+              if (!c.includes("signingConfigs")) {
+                c = c.replace(/buildTypes\s*\{([\s\S]*?)release\s*\{/, "buildTypes {$1release {\n            signingConfig signingConfigs.release");
+                c = c.replace(/buildTypes\s*\{/, signingBlock + "\n    buildTypes {");
+              }
             }
             fs.writeFileSync(p, c, "utf8");
           '
