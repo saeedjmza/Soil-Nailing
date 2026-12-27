@@ -256,8 +256,7 @@ jobs:
           npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/core@^6 @capacitor/cli@^6 @capacitor/android@^6
           npx cap add android
           npx cap copy android
-          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-          cp -f public/app-icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+          node scripts/setup-android-icons.cjs
           mkdir -p release/Android
 
           HAS_KEYSTORE=0

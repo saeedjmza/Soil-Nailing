@@ -126,9 +126,8 @@ if not exist "android" (
     call npx cap sync android
 )
 
-if exist "public\app-icon.png" (
-    if not exist "android\app\src\main\res\mipmap-xxxhdpi" mkdir "android\app\src\main\res\mipmap-xxxhdpi"
-    copy /y "public\app-icon.png" "android\app\src\main\res\mipmap-xxxhdpi\ic_launcher.png" >nul 2>nul
+if exist "scripts\setup-android-icons.cjs" (
+    node "scripts\setup-android-icons.cjs"
 )
 
 rem Configure arm64-v8a (ARMv8) ABI filter in android/app/build.gradle cleanly
